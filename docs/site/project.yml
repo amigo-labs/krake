@@ -61,8 +61,8 @@ screenshots:
       de: Die Download-Seite im dunklen Design – fünf laufende Downloads mit Geschwindigkeit, Fortschritt und Restzeit, einer pausiert, vier fertig
   - src: screenshots/plugins.png
     alt:
-      en: The Plugins page with the six bundled plugins, each with its version and the addresses it handles
-      de: Die Plugin-Seite mit den sechs mitgelieferten Plugins, jeweils mit Version und den Adressen, für die es zuständig ist
+      en: The Plugins page with the nine bundled plugins, each with its version and the addresses it handles
+      de: Die Plugin-Seite mit den neun mitgelieferten Plugins, jeweils mit Version und den Adressen, für die es zuständig ist
   - src: screenshots/downloads-compact-light.png
     alt:
       en: The same download list in the light theme and the compact layout, ten downloads on one screen
