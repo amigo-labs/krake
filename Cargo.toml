@@ -35,8 +35,8 @@ panic = "abort"
 version = "0.1.18"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/amigo-labs/amigo-krake"
-homepage = "https://github.com/amigo-labs/amigo-krake"
+repository = "https://github.com/amigo-labs/krake"
+homepage = "https://github.com/amigo-labs/krake"
 authors = ["amigo-labs"]
 description = "Fast, modular download manager in Rust — HTTP, Usenet, HLS/DASH, with a TypeScript plugin system and a responsive Web UI."
 

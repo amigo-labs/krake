@@ -3,8 +3,8 @@
 # monogram) or packages/ui/src/theme/ (the shared amigo app theme with Krake's
 # accent, docs/specs/amigo-theme.md) no longer matches docs/site/project.yml.
 # The checks live in amigo-labs/website (docs/project-data.md); regenerate there:
-# `node scripts/monogram.ts amigo-labs/amigo-krake --out ../amigo-krake/assets/brand --tauri ../amigo-krake/tauri/icons`
-# `node scripts/theme.ts amigo-labs/amigo-krake --out ../amigo-krake/packages/ui/src/theme`
+# `node scripts/monogram.ts amigo-labs/krake --out ../krake/assets/brand --tauri ../krake/tauri/icons`
+# `node scripts/theme.ts amigo-labs/krake --out ../krake/packages/ui/src/theme`
 
 name: Site data
 

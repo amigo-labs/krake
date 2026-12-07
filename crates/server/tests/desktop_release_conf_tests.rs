@@ -64,7 +64,7 @@ fn ac15_windows_installs_passively_and_the_updater_has_no_v1_keys() {
     let endpoints = updater["endpoints"].as_array().unwrap();
     assert!(
         endpoints.iter().any(|e| e
-            == "https://github.com/amigo-labs/amigo-krake/releases/latest/download/latest.json"),
+            == "https://github.com/amigo-labs/krake/releases/latest/download/latest.json"),
         "{endpoints:?}"
     );
 }

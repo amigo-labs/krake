@@ -80,7 +80,7 @@
             "settings.tagline",
           )}
         </p>
-        <p class="text-xs mt-1 mono muted">github.com/amigo-labs/amigo-krake</p>
+        <p class="text-xs mt-1 mono muted">github.com/amigo-labs/krake</p>
       </div>
     </div>
 

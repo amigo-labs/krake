@@ -18,7 +18,7 @@ DOWNLOAD_DIR="${KRAKE_DOWNLOAD_DIR:-${AMIGO_DOWNLOAD_DIR:-/downloads}}"
 
 docs_hint() {
     echo "krake: see the volume-permissions section of the docs" \
-        "(https://github.com/amigo-labs/amigo-krake) — set PUID/PGID to" \
+        "(https://github.com/amigo-labs/krake) — set PUID/PGID to" \
         "match your host volume owner, or run the container as root." >&2
 }
 

@@ -378,7 +378,7 @@ impl Default for FeedbackConfig {
         Self {
             enabled: false,
             github_token: crate::env::var("KRAKE_GITHUB_TOKEN").unwrap_or_default(),
-            github_repo: "amigo-labs/amigo-krake".into(),
+            github_repo: "amigo-labs/krake".into(),
             max_issues_per_hour: 5,
         }
     }
@@ -403,7 +403,7 @@ impl Default for UpdateConfig {
             auto_check: true,
             check_interval_hours: 24,
             plugin_registry_url: DEFAULT_PLUGIN_REGISTRY_URL.into(),
-            github_repo: "amigo-labs/amigo-krake".into(),
+            github_repo: "amigo-labs/krake".into(),
             auto_update_plugins: false,
         }
     }

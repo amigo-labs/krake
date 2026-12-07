@@ -1,6 +1,6 @@
 # @amigo-labs/krake-plugin-sdk
 
-TypeScript SDK for building [Krake](https://github.com/amigo-labs/amigo-krake) plugins.
+TypeScript SDK for building [Krake](https://github.com/amigo-labs/krake) plugins.
 
 > **Status:** The SDK targets its own plugin model and mock host; the
 > Krake runtime does not load SDK-style plugins yet. For plugins

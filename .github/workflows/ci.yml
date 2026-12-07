@@ -233,7 +233,7 @@ jobs:
           node scripts/updater-latest-json.mjs "$work" --version 1.2.3 --tag v1.2.3
           node -e '
             const m = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-            const base = "https://github.com/amigo-labs/amigo-krake/releases/download/v1.2.3/";
+            const base = "https://github.com/amigo-labs/krake/releases/download/v1.2.3/";
             const want = {
               "windows-x86_64": "krake-windows-x64-setup.exe",
               "windows-x86_64-nsis": "krake-windows-x64-setup.exe",
