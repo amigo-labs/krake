@@ -40,9 +40,9 @@ platforms: [docker, windows, macos, linux]
 license: MIT
 links:
   - label: { en: Plugin API, de: Plugin-API }
-    url: https://github.com/amigo-labs/amigo-krake/blob/main/docs/plugin-api.md
+    url: https://github.com/amigo-labs/krake/blob/main/docs/plugin-api.md
   - label: { en: Architecture, de: Architektur }
-    url: https://github.com/amigo-labs/amigo-krake/blob/main/docs/architecture.md
+    url: https://github.com/amigo-labs/krake/blob/main/docs/architecture.md
 
 highlights:
   - value: "8×"
@@ -149,7 +149,7 @@ downloads:
         en: Then open http://localhost:1516; the setup wizard creates the admin account. Click'n'Load needs the server or the desktop app on the same machine as the browser, not the container.
         de: Danach http://localhost:1516 öffnen; der Einrichtungsassistent legt das Admin-Konto an. Click'n'Load braucht den Server oder die Desktop-App auf demselben Rechner wie der Browser, nicht den Container.
     - label: { en: Install script (CLI), de: Installationsskript (CLI) }
-      command: curl -fsSL https://raw.githubusercontent.com/amigo-labs/amigo-krake/main/scripts/install.sh | bash
+      command: curl -fsSL https://raw.githubusercontent.com/amigo-labs/krake/main/scripts/install.sh | bash
       requiresRelease: true
       note:
         en: Linux and macOS, x86_64 and aarch64. Installs krake from the latest release after checking its SHA-256 checksum.

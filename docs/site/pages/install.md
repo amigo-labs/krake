@@ -35,12 +35,13 @@ services:
 | `KRAKE_BIND` | Address the server listens on. The default is loopback only, so a container needs `0.0.0.0:1516`. |
 | `KRAKE_SETUP_USER`, `KRAKE_SETUP_PASSWORD` | Create the admin account at start and skip the wizard. |
 | `KRAKE_SETUP_PIN` | The wizard asks for this PIN first. Set it when the server is reachable from the internet. |
+| `KRAKE_AUTH_MODE` | Who must log in: `always` (default), `private` (no login from private networks) or `never` (only while the server listens on loopback). Overrides `server.auth_mode`. |
 | `KRAKE_TRUST_PROXY` | `true` behind a reverse proxy, so forwarded addresses are trusted. |
 | `KRAKE_AUTO_UPDATE_PLUGINS` | `true` installs plugin updates automatically. |
 
 ## Server binary
 
-Download `krake-server` for your platform from the [releases](https://github.com/amigo-labs/amigo-krake/releases), unpack it and run it. The archive also holds `krake-plugin-host`; keep both files in the same folder. The Web UI is built in.
+Download `krake-server` for your platform from the [releases](https://github.com/amigo-labs/krake/releases), unpack it and run it. The archive also holds `krake-plugin-host`; keep both files in the same folder. The Web UI is built in.
 
 ```bash
 ./krake-server
@@ -53,7 +54,7 @@ The server keeps its database (`krake.db`) in the folder it is started from, and
 On Linux and macOS (x86_64 and aarch64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amigo-labs/amigo-krake/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/amigo-labs/krake/main/scripts/install.sh | bash
 ```
 
 The script takes `krake` from the latest release, checks its SHA-256 checksum and installs it to `/usr/local/bin` (change with `KRAKE_INSTALL_DIR`). On Windows, download the CLI archive from the releases.
@@ -64,12 +65,12 @@ Installers for Windows, macOS and Linux are attached to each release. The app bu
 
 | System | Download |
 |---|---|
-| Windows (x64) | [installer](https://github.com/amigo-labs/amigo-krake/releases/latest/download/krake-windows-x64-setup.exe) |
-| Windows (x64) | [MSI](https://github.com/amigo-labs/amigo-krake/releases/latest/download/krake-windows-x64.msi) |
-| macOS (Apple silicon) | [disk image](https://github.com/amigo-labs/amigo-krake/releases/latest/download/krake-macos-arm64.dmg) |
-| macOS (Intel) | [disk image](https://github.com/amigo-labs/amigo-krake/releases/latest/download/krake-macos-x64.dmg) |
-| Linux (x64) | [AppImage](https://github.com/amigo-labs/amigo-krake/releases/latest/download/krake-linux-x64.AppImage) |
-| Linux (x64) | [Debian / Ubuntu package](https://github.com/amigo-labs/amigo-krake/releases/latest/download/krake-linux-x64.deb) |
+| Windows (x64) | [installer](https://github.com/amigo-labs/krake/releases/latest/download/krake-windows-x64-setup.exe) |
+| Windows (x64) | [MSI](https://github.com/amigo-labs/krake/releases/latest/download/krake-windows-x64.msi) |
+| macOS (Apple silicon) | [disk image](https://github.com/amigo-labs/krake/releases/latest/download/krake-macos-arm64.dmg) |
+| macOS (Intel) | [disk image](https://github.com/amigo-labs/krake/releases/latest/download/krake-macos-x64.dmg) |
+| Linux (x64) | [AppImage](https://github.com/amigo-labs/krake/releases/latest/download/krake-linux-x64.AppImage) |
+| Linux (x64) | [Debian / Ubuntu package](https://github.com/amigo-labs/krake/releases/latest/download/krake-linux-x64.deb) |
 
 These links always point to the latest release. The app updates itself, except a `.deb` install, which updates through your package manager.
 

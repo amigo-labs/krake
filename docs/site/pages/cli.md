@@ -23,6 +23,7 @@ These commands keep a queue of their own, in a `krake.db` file in the folder you
 krake add <URL>                # queue a URL
 krake add --nzb file.nzb       # import an NZB
 krake add --dlc links.dlc      # import a DLC container
+krake add --list links.txt     # queue every link of a text file, one per line (- reads stdin)
 krake list                     # active downloads
 krake queue                    # the queue
 krake status                   # overview: active, queued, speed
@@ -49,16 +50,20 @@ krake remote use home
 krake remote remove home
 ```
 
-Pairing is used by `krake plugins install`, which installs a plugin on the paired server. The queue commands above stay local.
+Pairing is used by `krake plugins search`, `install` and `update`, which work on the paired server. The queue commands above stay local.
 
 ## Plugins
 
 ```bash
-krake plugins install <id>               # install from the registry, on this machine or a paired server
+krake plugins search <query>             # search the registry of the paired server
+krake plugins install <id>               # install from the registry on the paired server
+krake plugins update [id] [--yes]        # update all plugins, or one, on the paired server
 krake plugins test <plugin.ts> [url]     # run a plugin's spec, or resolve a URL with it
 ```
 
-Listing, searching, updating and enabling plugins and signing in to a hoster account are done in the Web UI (Plugins page); the matching `krake plugins` subcommands only point there for now.
+`install` and `update` show the hosts a plugin may reach and ask before they allow new ones; `--yes` approves without asking. `--remote <alias>` picks a paired server other than the default.
+
+Listing and enabling plugins and signing in to a hoster account are done in the Web UI (Plugins page); the matching `krake plugins` subcommands only point there for now.
 
 ## Settings
 
