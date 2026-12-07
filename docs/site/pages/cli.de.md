@@ -23,6 +23,7 @@ Diese Befehle führen eine eigene Warteschlange, in einer Datei `krake.db` in de
 krake add <URL>                # URL einreihen
 krake add --nzb file.nzb       # NZB importieren
 krake add --dlc links.dlc      # DLC-Container importieren
+krake add --list links.txt     # jeden Link einer Textdatei einreihen, einer pro Zeile (- liest stdin)
 krake list                     # aktive Downloads
 krake queue                    # die Warteschlange
 krake status                   # Überblick: aktiv, wartend, Geschwindigkeit
@@ -49,16 +50,20 @@ krake remote use home
 krake remote remove home
 ```
 
-Die Kopplung nutzt `krake plugins install`: Es installiert ein Plugin auf dem gekoppelten Server. Die Warteschlangen-Befehle oben bleiben lokal.
+Die Kopplung nutzen `krake plugins search`, `install` und `update`: Sie arbeiten auf dem gekoppelten Server. Die Warteschlangen-Befehle oben bleiben lokal.
 
 ## Plugins
 
 ```bash
-krake plugins install <id>               # aus der Registry installieren, auf diesem Rechner oder einem gekoppelten Server
+krake plugins search <query>             # die Registry des gekoppelten Servers durchsuchen
+krake plugins install <id>               # aus der Registry auf dem gekoppelten Server installieren
+krake plugins update [id] [--yes]        # alle Plugins oder eines auf dem gekoppelten Server aktualisieren
 krake plugins test <plugin.ts> [url]     # Spec eines Plugins ausführen oder eine URL damit auflösen
 ```
 
-Plugins auflisten, suchen, aktualisieren und aktivieren sowie die Anmeldung bei einem Hoster-Konto erledigst du in der Web-Oberfläche (Seite „Plugins“); die passenden Unterbefehle von `krake plugins` verweisen vorerst nur dorthin.
+`install` und `update` zeigen die Hosts, die ein Plugin erreichen darf, und fragen, bevor sie neue erlauben; `--yes` bestätigt ohne Rückfrage. `--remote <alias>` wählt einen anderen gekoppelten Server als den Standard.
+
+Plugins auflisten und aktivieren sowie die Anmeldung bei einem Hoster-Konto erledigst du in der Web-Oberfläche (Seite „Plugins“); die passenden Unterbefehle von `krake plugins` verweisen vorerst nur dorthin.
 
 ## Einstellungen
 

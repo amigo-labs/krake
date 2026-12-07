@@ -54,6 +54,10 @@ rss_feeds = false
 
 `global_limit` caps all downloads together. With `schedule_enabled`, the entry whose time span contains the current time sets the limit instead, for example unlimited at night and 5 MB/s during the day. The sidebar of the Web UI has a quick switch for a temporary limit.
 
+## Login
+
+The setup wizard creates the admin account. Settings ▸ Security changes its username and password, and sets who must log in (`server.auth_mode`): `always` (the default), `private`, which lets requests from private networks in without a login, or `never`, which is allowed only while the server listens on loopback. Without a login, only requests to a local host name from the Web UI itself get in, so other websites cannot use the server.
+
 ## Usenet
 
 Usenet is off by default. Turn on `features.usenet` (or the switch on the Settings page), then add your NNTP servers there. Krake imports NZB files, decodes yEnc, and verifies and repairs with PAR2.
@@ -62,7 +66,7 @@ Usenet is off by default. Turn on `features.usenet` (or the switch on the Settin
 
 Plugins are TypeScript files. The server loads the ones in its `plugins` folder at start; the Plugins page installs and updates them from the registry. Each plugin runs sandboxed in WebAssembly and reaches the network only through Krake. A plugin that declares its hosts can reach only those, and installing it shows what it asks for; one without a declaration is marked "Unscoped".
 
-To write one, start from [`plugins/template/plugin.ts`](https://github.com/amigo-labs/amigo-krake/blob/main/plugins/template/plugin.ts) and read the [plugin API](https://github.com/amigo-labs/amigo-krake/blob/main/docs/plugin-api.md).
+To write one, start from [`plugins/template/plugin.ts`](https://github.com/amigo-labs/krake/blob/main/plugins/template/plugin.ts) and read the [plugin API](https://github.com/amigo-labs/krake/blob/main/docs/plugin-api.md).
 
 ## Other tools
 

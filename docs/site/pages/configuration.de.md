@@ -54,6 +54,10 @@ rss_feeds = false
 
 `global_limit` begrenzt alle Downloads zusammen. Mit `schedule_enabled` bestimmt stattdessen der Eintrag, in dessen Zeitspanne die aktuelle Uhrzeit fällt, das Limit, zum Beispiel nachts unbegrenzt und tagsüber 5 MB/s. In der Seitenleiste der Web-Oberfläche gibt es einen Schalter für ein vorübergehendes Limit.
 
+## Anmeldung
+
+Der Einrichtungsassistent legt das Admin-Konto an. Unter Einstellungen ▸ Sicherheit änderst du Benutzername und Passwort und legst fest, wer sich anmelden muss (`server.auth_mode`): `always` (Standard), `private`, das Anfragen aus privaten Netzen ohne Anmeldung zulässt, oder `never`, das nur erlaubt ist, solange der Server nur auf Loopback lauscht. Ohne Anmeldung kommen nur Anfragen an einen lokalen Host-Namen aus der Web-Oberfläche selbst durch, andere Websites können den Server also nicht nutzen.
+
 ## Usenet
 
 Usenet ist standardmäßig aus. Schalte `features.usenet` ein (oder den Schalter auf der Seite „Settings“) und trage dort deine NNTP-Server ein. Krake importiert NZB-Dateien, dekodiert yEnc und prüft und repariert mit PAR2.
@@ -62,7 +66,7 @@ Usenet ist standardmäßig aus. Schalte `features.usenet` ein (oder den Schalter
 
 Plugins sind TypeScript-Dateien. Der Server lädt beim Start die aus seinem Ordner `plugins`; die Seite „Plugins“ installiert und aktualisiert sie aus der Registry. Jedes Plugin läuft abgeschottet in WebAssembly und erreicht das Netz nur über Krake. Ein Plugin, das seine Hosts angibt, erreicht nur diese, und bei der Installation siehst du, was es verlangt; eines ohne Angabe ist als „Unscoped“ markiert.
 
-Für ein eigenes Plugin: Starte mit [`plugins/template/plugin.ts`](https://github.com/amigo-labs/amigo-krake/blob/main/plugins/template/plugin.ts) und lies die [Plugin-API](https://github.com/amigo-labs/amigo-krake/blob/main/docs/plugin-api.md).
+Für ein eigenes Plugin: Starte mit [`plugins/template/plugin.ts`](https://github.com/amigo-labs/krake/blob/main/plugins/template/plugin.ts) und lies die [Plugin-API](https://github.com/amigo-labs/krake/blob/main/docs/plugin-api.md).
 
 ## Andere Werkzeuge
 

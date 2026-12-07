@@ -7,9 +7,9 @@
 
 <p align="center">
   <a href="https://amigo-labs.dev/krake/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fkrake%2Fstatus.json&style=flat-square" alt="Status"></a>
-  <a href="https://github.com/amigo-labs/amigo-krake/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fkrake%2Fversion.json&style=flat-square" alt="Release"></a>
-  <a href="https://github.com/amigo-labs/amigo-krake/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/amigo-labs/amigo-krake/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
-  <a href="https://github.com/amigo-labs/amigo-krake/blob/main/LICENSE"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fkrake%2Flicense.json&style=flat-square" alt="License"></a>
+  <a href="https://github.com/amigo-labs/krake/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fkrake%2Fversion.json&style=flat-square" alt="Release"></a>
+  <a href="https://github.com/amigo-labs/krake/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/amigo-labs/krake/ci.yml?branch=main&style=flat-square&label=CI" alt="CI"></a>
+  <a href="https://github.com/amigo-labs/krake/blob/main/LICENSE"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fkrake%2Flicense.json&style=flat-square" alt="License"></a>
   <a href="https://amigo-labs.dev/krake/"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Famigo-labs.dev%2Fbadges%2Fkrake%2Fsite.json&style=flat-square" alt="amigo-labs.dev"></a>
 </p>
 <!-- /amigo-labs header -->
@@ -31,7 +31,7 @@ Open `http://localhost:1516`; the setup wizard creates the admin account.
 Or the command line only (Linux and macOS):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/amigo-labs/amigo-krake/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/amigo-labs/krake/main/scripts/install.sh | bash
 krake https://example.com/file.zip
 ```
 
