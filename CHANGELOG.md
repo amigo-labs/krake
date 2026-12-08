@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.19](https://github.com/amigo-labs/krake/compare/v0.1.18...v0.1.19) (2026-12-08)
+
+
+### Bug Fixes
+
+* point updates, feedback and links at amigo-labs/krake ([d5c76d7](https://github.com/amigo-labs/krake/commit/d5c76d7b951b05fb66e4ab949c9b75d836bfca4d))
+* point updates, feedback and links at amigo-labs/krake ([ac86e8f](https://github.com/amigo-labs/krake/commit/ac86e8f5e7ac9388952f3adaa5b6b79c2eb87780))
+
 ## [0.1.18](https://github.com/amigo-labs/amigo-krake/compare/v0.1.17...v0.1.18) (2026-12-01)
 
 
