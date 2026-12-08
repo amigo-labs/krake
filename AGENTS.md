@@ -91,7 +91,7 @@ Organisation: `amigo-labs` auf GitHub.
 ## Repository-Struktur (Monorepo)
 
 ```
-amigo-krake/
+krake/
 ├── AGENTS.md                    # This file (CLAUDE.md only imports it)
 ├── CLAUDE.md
 ├── .agents/                     # Agent skills (mirrored to .claude/skills), gates.json, sync.mjs
@@ -702,7 +702,7 @@ Power users and tech enthusiasts managing downloads (HTTP, Usenet) centrally. St
 5. **Accessibility** — `prefers-reduced-motion`, WCAG AA in both palettes
 
 ### Tokens
-- **Files**: `packages/ui/src/theme/` is generated in amigo-labs/website (`node scripts/theme.ts amigo-labs/amigo-krake --out ../amigo-krake/packages/ui/src/theme`) and never edited; `packages/ui/src/tokens.css` maps Krake's property names (`--bg-surface`, `--text-primary`, …) onto the `--am-*` tokens
+- **Files**: `packages/ui/src/theme/` is generated in amigo-labs/website (`node scripts/theme.ts amigo-labs/krake --out ../krake/packages/ui/src/theme`) and never edited; `packages/ui/src/tokens.css` maps Krake's property names (`--bg-surface`, `--text-primary`, …) onto the `--am-*` tokens
 - **Typography**: Inter + ui-monospace stack, Major Third Scale
 - **Breakpoint**: 768px (single primary)
 - **Accent share**: about a tenth of a screen — CTAs, active states, progress

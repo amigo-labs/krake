@@ -2,9 +2,9 @@
 set -euo pipefail
 
 # krake installer — downloads the latest stable CLI binary.
-# Usage: curl -fsSL https://raw.githubusercontent.com/amigo-labs/amigo-krake/main/scripts/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/amigo-labs/krake/main/scripts/install.sh | bash
 
-REPO="amigo-labs/amigo-krake"
+REPO="amigo-labs/krake"
 # AMIGO_INSTALL_DIR / AMIGO_TAG are the deprecated pre-rename names.
 INSTALL_DIR="${KRAKE_INSTALL_DIR:-${AMIGO_INSTALL_DIR:-/usr/local/bin}}"
 TAG="${KRAKE_TAG:-${AMIGO_TAG:-latest}}"  # override with KRAKE_TAG=v0.2.0

@@ -957,7 +957,7 @@ mod tests {
     #[test]
     fn host_pinning_accepts_github_hosts() {
         for url in [
-            "https://github.com/amigo-labs/amigo-krake/releases/download/v1/bin",
+            "https://github.com/amigo-labs/krake/releases/download/v1/bin",
             "https://objects.githubusercontent.com/foo",
             "https://codeload.github.com/foo",
             "https://api.github.com/repos/x/releases",

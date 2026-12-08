@@ -55,7 +55,7 @@ Terms. **Theme files**: `tokens.css`, `components.css` and `theme.json`, written
 
 ## Technical notes
 
-- The theme files live in `packages/ui/src/theme/`; regenerate with `pnpm theme amigo-labs/amigo-krake --out ../amigo-krake/packages/ui/src/theme` in amigo-labs/website. `.github/workflows/site-data.yml` passes `theme-dir: packages/ui/src/theme` to the reusable check and triggers on that folder as well as on `docs/site/**`. A change of the generator in the website shows at the next such pull request; then the files are regenerated.
+- The theme files live in `packages/ui/src/theme/`; regenerate with `pnpm theme amigo-labs/krake --out ../krake/packages/ui/src/theme` in amigo-labs/website. `.github/workflows/site-data.yml` passes `theme-dir: packages/ui/src/theme` to the reusable check and triggers on that folder as well as on `docs/site/**`. A change of the generator in the website shows at the next such pull request; then the files are regenerated.
 - Size L in one spec: the neon tokens and the colour tokens are the same lines of `tokens.css` and the same call sites, so splitting them would touch everything twice.
 - `theme/tokens.css` is dark on `:root`, light under `data-theme="light"`, and follows the system when the root has no `data-theme`. The root carries `data-theme="dark"` until the choice says otherwise; System removes the attribute. The class `light` on the root, which today selects the light palette, goes.
 - `packages/ui/src/tokens.css` keeps Krake's property names and the scales the shared theme does not have (z-index, the font-size steps the call sites use) and defines the rest as `var(--am-…)`. Cards that drew their edge with `--neon-border` take `border`; hover lifts take `elev-1`.

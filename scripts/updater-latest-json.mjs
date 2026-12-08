@@ -32,7 +32,7 @@ const PLATFORMS = {
 };
 
 function parseArgs(argv) {
-  const opts = { repo: "amigo-labs/amigo-krake" };
+  const opts = { repo: "amigo-labs/krake" };
   const rest = [];
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];

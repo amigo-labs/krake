@@ -88,7 +88,7 @@ For development, disable the updater plugin to avoid the empty-key error:
 "updater": {
     "active": false,
     "endpoints": [
-        "https://github.com/amigo-labs/amigo-krake/releases/latest/download/latest.json"
+        "https://github.com/amigo-labs/krake/releases/latest/download/latest.json"
     ],
     "pubkey": "REPLACE_WITH_REAL_KEY_BEFORE_RELEASE"
 }
