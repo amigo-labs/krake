@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.20](https://github.com/amigo-labs/krake/compare/v0.1.19...v0.1.20) (2026-12-09)
+
+
+### Features
+
+* **server:** accept admin passwords from 4 characters ([c41c2de](https://github.com/amigo-labs/krake/commit/c41c2de87d14113a0ad14910adff80c20dce60a9))
+
+
+### Bug Fixes
+
+* **core:** report a plugin's resolve failure instead of fetching the page ([8241fb1](https://github.com/amigo-labs/krake/commit/8241fb10ba2edddb42f3b8fff8688ac252c1b005))
+* **plugins:** name gofile's rate limit in the error ([b230cca](https://github.com/amigo-labs/krake/commit/b230cca015848acc4a1308cb3a09154ea2288d16))
+* **plugins:** report YouTube's reason when it refuses a video ([46bef1a](https://github.com/amigo-labs/krake/commit/46bef1a42ff3f43733a510cc16c0e606cb21494c))
+* show why a plugin could not resolve a link; passwords from 4 characters ([b2a928f](https://github.com/amigo-labs/krake/commit/b2a928f11cd99f0122f443e49b9996fbff0ccbeb))
+
 ## [0.1.19](https://github.com/amigo-labs/krake/compare/v0.1.18...v0.1.19) (2026-12-08)
 
 
