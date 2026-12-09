@@ -70,7 +70,10 @@ ignore = [
     "RUSTSEC-2026-0372", # zvariant_derive
     # chrono is unmaintained (no vulnerability, no fixed release). Used
     # directly by krake-core / krake-server and transitively by dash-mpd and
-    # m3u8-rs. Replacement tracked in amigo-labs/krake#118; remove once
-    # chrono is gone from the tree.
+    # m3u8-rs, which parse dates of remote HLS/DASH manifests with it. The
+    # maintainer accepted the remaining risk on 2026-12-09 and closed
+    # amigo-labs/krake#118 (reasons and the jiff migration plan are there).
+    # Revisit if a chrono vulnerability is published; remove once chrono is
+    # gone from the tree, which needs dash-mpd and m3u8-rs to drop it.
     "RUSTSEC-2026-0543", # chrono
 ]
