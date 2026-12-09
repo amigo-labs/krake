@@ -10,7 +10,9 @@ use std::time::Duration;
 
 use krake_core::config::Config;
 use krake_core::coordinator::{Coordinator, DownloadEvent};
-use krake_core::protocol::{Protocol, ResolvedDownload, ResolvedPackage, UrlResolver};
+use krake_core::protocol::{
+    Protocol, ResolveError, ResolvedDownload, ResolvedPackage, UrlResolver,
+};
 use krake_core::storage::Storage;
 use tokio::sync::broadcast::Receiver;
 use tokio::time::timeout;
@@ -30,10 +32,17 @@ struct FakeResolver {
 
 #[async_trait::async_trait]
 impl UrlResolver for FakeResolver {
-    async fn resolve(&self, url: &str) -> Option<ResolvedPackage> {
+    async fn resolve(&self, url: &str) -> Result<Option<ResolvedPackage>, ResolveError> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         self.resolved.lock().unwrap().push(url.to_string());
-        self.packages.get(url).cloned().flatten()
+        match self.packages.get(url) {
+            Some(Some(package)) => Ok(Some(package.clone())),
+            Some(None) => Err(ResolveError {
+                resolver: "Fake".into(),
+                message: "video unavailable".into(),
+            }),
+            None => Ok(None),
+        }
     }
 
     async fn claimant(&self, url: &str) -> Option<String> {
@@ -586,6 +595,31 @@ async fn ac08_an_empty_package_or_nothing_queueable_fails_the_add() {
             "the error must name the plugin: {err}"
         );
     }
+    assert!(coord.storage().list_downloads().await.unwrap().is_empty());
+}
+
+/// Regression: a plugin that claimed a URL and failed used to be ignored,
+/// and the page behind the URL was queued as if it were the file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failing_resolver_fails_the_add_with_its_reason() {
+    let url = "https://video.test/watch?v=1";
+    let mut resolver = FakeResolver::default();
+    resolver.packages.insert(url.into(), None);
+    let tmp = tempfile::tempdir().unwrap();
+    let (_r, coord) = coordinator_with(
+        resolver,
+        memory_storage(tmp.path()),
+        config_for(tmp.path(), 0),
+    );
+
+    let err = coord
+        .add_download_all(url, None, None, 0, None)
+        .await
+        .expect_err("add must fail");
+    assert_eq!(
+        err.to_string(),
+        "Fake could not resolve the link: video unavailable"
+    );
     assert!(coord.storage().list_downloads().await.unwrap().is_empty());
 }
 

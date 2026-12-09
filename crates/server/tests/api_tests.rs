@@ -117,21 +117,27 @@ struct AlbumResolver;
 
 #[async_trait::async_trait]
 impl krake_core::protocol::UrlResolver for AlbumResolver {
-    async fn resolve(&self, url: &str) -> Option<krake_core::protocol::ResolvedPackage> {
-        (url == "https://example.com/album/1").then(|| krake_core::protocol::ResolvedPackage {
-            resolver: "album".into(),
-            name: "Album".into(),
-            downloads: ["a", "b", "c"]
-                .iter()
-                .map(|n| krake_core::protocol::ResolvedDownload {
-                    url: format!("https://cdn.example/{n}"),
-                    filename: Some(format!("{n}.bin")),
-                    filesize: None,
-                    protocol: krake_core::protocol::Protocol::Http,
-                    headers: Default::default(),
-                })
-                .collect(),
-        })
+    async fn resolve(
+        &self,
+        url: &str,
+    ) -> Result<Option<krake_core::protocol::ResolvedPackage>, krake_core::protocol::ResolveError>
+    {
+        Ok(
+            (url == "https://example.com/album/1").then(|| krake_core::protocol::ResolvedPackage {
+                resolver: "album".into(),
+                name: "Album".into(),
+                downloads: ["a", "b", "c"]
+                    .iter()
+                    .map(|n| krake_core::protocol::ResolvedDownload {
+                        url: format!("https://cdn.example/{n}"),
+                        filename: Some(format!("{n}.bin")),
+                        filesize: None,
+                        protocol: krake_core::protocol::Protocol::Http,
+                        headers: Default::default(),
+                    })
+                    .collect(),
+            }),
+        )
     }
 }
 
@@ -190,29 +196,37 @@ struct SecretResolver;
 
 #[async_trait::async_trait]
 impl krake_core::protocol::UrlResolver for SecretResolver {
-    async fn resolve(&self, url: &str) -> Option<krake_core::protocol::ResolvedPackage> {
-        (url == "https://example.com/secret/1").then(|| krake_core::protocol::ResolvedPackage {
-            resolver: "secret".into(),
-            name: "Secret".into(),
-            downloads: vec![krake_core::protocol::ResolvedDownload {
-                url: "https://cdn.example/secret.bin".into(),
-                filename: Some("secret.bin".into()),
-                filesize: None,
-                protocol: krake_core::protocol::Protocol::Http,
-                headers: [
-                    (
-                        "Cookie".to_string(),
-                        "accountToken=TOP-SECRET-COOKIE".to_string(),
-                    ),
-                    (
-                        "Authorization".to_string(),
-                        "Bearer TOP-SECRET-HEADER".to_string(),
-                    ),
-                ]
-                .into_iter()
-                .collect(),
-            }],
-        })
+    async fn resolve(
+        &self,
+        url: &str,
+    ) -> Result<Option<krake_core::protocol::ResolvedPackage>, krake_core::protocol::ResolveError>
+    {
+        Ok(
+            (url == "https://example.com/secret/1").then(|| {
+                krake_core::protocol::ResolvedPackage {
+                    resolver: "secret".into(),
+                    name: "Secret".into(),
+                    downloads: vec![krake_core::protocol::ResolvedDownload {
+                        url: "https://cdn.example/secret.bin".into(),
+                        filename: Some("secret.bin".into()),
+                        filesize: None,
+                        protocol: krake_core::protocol::Protocol::Http,
+                        headers: [
+                            (
+                                "Cookie".to_string(),
+                                "accountToken=TOP-SECRET-COOKIE".to_string(),
+                            ),
+                            (
+                                "Authorization".to_string(),
+                                "Bearer TOP-SECRET-HEADER".to_string(),
+                            ),
+                        ]
+                        .into_iter()
+                        .collect(),
+                    }],
+                }
+            }),
+        )
     }
 }
 

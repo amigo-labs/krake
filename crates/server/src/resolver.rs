@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use krake_core::protocol::{
-    Protocol, ResolvedDownload, ResolvedPackage, UrlResolver, transfer_headers,
+    Protocol, ResolveError, ResolvedDownload, ResolvedPackage, UrlResolver, transfer_headers,
 };
 use krake_plugin_runtime::loader::PluginLoader;
-use krake_plugin_runtime::types::{DownloadInfo, DownloadProtocol};
+use krake_plugin_runtime::types::{DownloadInfo, DownloadProtocol, PluginType};
 
 /// Wraps `PluginLoader` to implement the core `UrlResolver` trait.
 pub struct PluginUrlResolver {
@@ -21,29 +21,59 @@ impl PluginUrlResolver {
 
 #[async_trait::async_trait]
 impl UrlResolver for PluginUrlResolver {
-    async fn resolve(&self, url: &str) -> Option<ResolvedPackage> {
-        let plugin_meta = self.loader.match_url(url).await?;
+    async fn resolve(&self, url: &str) -> Result<Option<ResolvedPackage>, ResolveError> {
+        let Some(plugin_meta) = self.loader.match_url(url).await else {
+            return Ok(None);
+        };
 
         tracing::debug!("Plugin '{}' matched URL: {url}", plugin_meta.name);
 
         let package = match self.loader.resolve(&plugin_meta.id, url).await {
             Ok(pkg) => pkg,
+            // A generic plugin only improves on fetching the URL as it is,
+            // so that is still tried when it fails.
+            Err(e) if plugin_meta.plugin_type == PluginType::Generic => {
+                tracing::warn!(
+                    "Plugin '{}' failed to resolve {url}: {e}; fetching the URL as it is",
+                    plugin_meta.name
+                );
+                return Ok(None);
+            }
+            // A site plugin that fails has the reason (video unavailable,
+            // rate limit, …): fetching the page instead would only save HTML.
             Err(e) => {
                 tracing::warn!("Plugin '{}' failed to resolve {url}: {e}", plugin_meta.name);
-                return None;
+                return Err(ResolveError {
+                    resolver: plugin_meta.name,
+                    message: plugin_error_message(&e.to_string()),
+                });
             }
         };
 
-        Some(ResolvedPackage {
+        Ok(Some(ResolvedPackage {
             resolver: plugin_meta.id,
             name: package.name,
             downloads: package.downloads.into_iter().map(to_resolved).collect(),
-        })
+        }))
     }
 
     async fn claimant(&self, url: &str) -> Option<String> {
         self.loader.match_url(url).await.map(|m| m.id)
     }
+}
+
+/// The plugin's own words out of a plugin runtime error: the runtime's
+/// prefixes say where it failed, which the user cannot act on.
+fn plugin_error_message(error: &str) -> String {
+    let mut message = error;
+    for prefix in [
+        "Plugin execution error: ",
+        "resolve() eval failed: ",
+        "Error: ",
+    ] {
+        message = message.strip_prefix(prefix).unwrap_or(message);
+    }
+    message.trim().to_string()
 }
 
 /// One plugin entry as the core queues it: headers and cookies merged into
@@ -70,6 +100,17 @@ fn to_resolved(info: DownloadInfo) -> ResolvedDownload {
 mod tests {
     use super::*;
     use std::collections::HashMap;
+
+    #[test]
+    fn plugin_error_message_keeps_only_the_plugins_words() {
+        assert_eq!(
+            plugin_error_message(
+                "Plugin execution error: resolve() eval failed: Sign in to confirm you're not a bot"
+            ),
+            "Sign in to confirm you're not a bot"
+        );
+        assert_eq!(plugin_error_message("timed out"), "timed out");
+    }
 
     #[test]
     fn ac03_ac04_plugin_headers_and_cookies_become_transfer_headers() {

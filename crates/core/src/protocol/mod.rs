@@ -97,14 +97,27 @@ pub struct ResolvedPackage {
     pub downloads: Vec<ResolvedDownload>,
 }
 
+/// A resolver claimed a URL and could not resolve it. The message is shown
+/// to the user as the reason the URL was not added.
+#[derive(Debug, Clone, thiserror::Error)]
+#[error("{resolver} could not resolve the link: {message}")]
+pub struct ResolveError {
+    /// Display name of the resolver (the plugin's name).
+    pub resolver: String,
+    /// What went wrong, in the resolver's own words.
+    pub message: String,
+}
+
 /// Trait for URL resolution — plugins, extractors, or custom resolvers.
 ///
 /// Defined in core to avoid circular dependencies. Implemented in the server
 /// crate by wrapping PluginLoader and Extractor registry.
 #[async_trait::async_trait]
 pub trait UrlResolver: Send + Sync {
-    /// Resolve `url`; `None` when no resolver claims it or resolution failed.
-    async fn resolve(&self, url: &str) -> Option<ResolvedPackage>;
+    /// Resolve `url`: `Ok(None)` when this resolver does not claim it (the
+    /// next one is asked, then the URL is fetched as it is), `Err` when it
+    /// claims the URL and could not resolve it.
+    async fn resolve(&self, url: &str) -> Result<Option<ResolvedPackage>, ResolveError>;
 
     /// The resolver (plugin id) that would handle `url`, without resolving it.
     async fn claimant(&self, _url: &str) -> Option<String> {
