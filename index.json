@@ -126,13 +126,13 @@
     {
       "id": "gofile",
       "name": "Gofile",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Downloads gofile.io folders (every file, subfolders one level deep)",
       "author": "amigo-labs",
       "url_pattern": "https?://(?:www\\.)?gofile\\.io/d/[A-Za-z0-9-]+",
       "min_app_version": null,
-      "sha256": "f31f38bee03a950c02349b870145ee8fe58e479a0dbec590e0388859c009ec88",
-      "download_url": "https://krake-registry.amigo-labs.dev/plugins/gofile/1.0.1/plugin.ts",
+      "sha256": "6e9655bac5f104ed1e526416e55d13cf133e5ceae6333a8bcde23b03f7a54c16",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/gofile/1.0.2/plugin.ts",
       "tags": [
         "hoster"
       ],
@@ -202,13 +202,13 @@
     {
       "id": "youtube",
       "name": "YouTube",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Download videos from YouTube",
       "author": "amigo-labs",
       "url_pattern": "https?://(www\\.)?(youtube\\.com/(watch|shorts|embed)|youtu\\.be/)",
       "min_app_version": null,
-      "sha256": "6370349ae2fc21dd8c059dcf299d41e14cb9949c04699c0edc4c7878fcaeee22",
-      "download_url": "https://krake-registry.amigo-labs.dev/plugins/youtube/1.1.0/plugin.ts",
+      "sha256": "5c6c18cb8dc3f98f90dac8ab157c92c1bb62dfd36b9e39b03d66ae4d3c723ac3",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/youtube/1.1.1/plugin.ts",
       "tags": [
         "hoster"
       ],
