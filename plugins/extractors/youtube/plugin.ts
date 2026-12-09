@@ -23,7 +23,7 @@ function parseApiJson(body: string, label: string): any {
 module.exports = {
     id: "youtube",
     name: "YouTube",
-    version: "1.1.0",
+    version: "1.1.1",
     apiVersion: 1,
     permissions: { domains: ["www.youtube.com"] },
     description: "Download videos from YouTube",
@@ -64,8 +64,25 @@ module.exports = {
         }
 
         const data = parseApiJson(resp.body, "youtubei/v1/player");
+
+        // YouTube says why a video cannot be played (private, removed, age
+        // or bot check, region). Report that instead of a missing title.
+        const status = krake.traverse(data, "playabilityStatus.status") as string | null;
+        const reason = krake.traverse(data, "playabilityStatus.reason") as string | null;
+        const formats = krake.traverse(data, "streamingData.formats") as any[] | null;
+        const adaptive = krake.traverse(data, "streamingData.adaptiveFormats") as any[] | null;
+        krake.logInfo(
+            "Player answer: status " + (status || "none") +
+            (reason ? " (" + reason + ")" : "") +
+            ", " + (formats ? formats.length : 0) + " combined and " +
+            (adaptive ? adaptive.length : 0) + " adaptive formats"
+        );
+        if (status && status !== "OK") {
+            throw new Error("YouTube refused the video: " + (reason || status));
+        }
+
         const title = krake.traverse(data, "videoDetails.title") as string | null;
-        if (!title) throw new Error("Could not get video title");
+        if (!title) throw new Error("YouTube sent no video details");
 
         let bestUrl: string | null = null;
         let bestQuality = "";
@@ -73,7 +90,6 @@ module.exports = {
         let bestSize: number | null = null;
         let bestMime = "video/mp4";
 
-        const formats = krake.traverse(data, "streamingData.formats") as any[] | null;
         if (formats) {
             for (const fmt of formats) {
                 if (fmt.url && fmt.height && fmt.height > bestHeight) {
@@ -87,7 +103,6 @@ module.exports = {
         }
 
         if (!bestUrl) {
-            const adaptive = krake.traverse(data, "streamingData.adaptiveFormats") as any[] | null;
             if (adaptive) {
                 for (const afmt of adaptive) {
                     if (afmt.url && afmt.mimeType && afmt.mimeType.indexOf("video/") === 0) {
@@ -104,7 +119,6 @@ module.exports = {
         }
 
         if (!bestUrl) {
-            const reason = krake.traverse(data, "playabilityStatus.reason") as string | null;
             throw new Error(reason || "No downloadable streams found");
         }
 

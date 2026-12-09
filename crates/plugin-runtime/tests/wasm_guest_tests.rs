@@ -331,8 +331,11 @@ fn manifests_of_shipped_plugins_match_the_native_engine() {
         assert_eq!(wasm, native, "{}", path.display());
         compared += 1;
     }
+    // The recording cannot be renewed (the native engine is gone), so the
+    // count drops by one whenever a recorded plugin is changed: 7 at the
+    // recording, 6 since the YouTube plugin reports playability errors.
     assert!(
-        compared >= 7,
+        compared >= 6,
         "expected the recorded plugins, compared {compared}"
     );
 }
@@ -443,7 +446,8 @@ fn shipped_plugin_specs_give_the_native_results() {
         );
         ran += 1;
     }
-    assert!(ran >= 3, "expected the shipped specs, ran {ran}");
+    // As above: 3 at the recording, 2 since the YouTube plugin changed.
+    assert!(ran >= 2, "expected the shipped specs, ran {ran}");
 }
 
 // ── AC-05 ────────────────────────────────────────────────────────────────

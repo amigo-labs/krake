@@ -25,6 +25,61 @@ test("has checkOnline function", () => {
     assertEqual(typeof plugin.checkOnline, "function");
 });
 
+// --- Offline tests: krake.httpPost is replaced with a recorded answer ---
+
+function withPlayerAnswer(answer: any, run: () => void): void {
+    const real = krake.httpPost;
+    krake.httpPost = () => ({ status: 200, body: JSON.stringify(answer), headers: {} });
+    try {
+        run();
+    } finally {
+        krake.httpPost = real;
+    }
+}
+
+function resolveError(answer: any): string {
+    let message = "";
+    withPlayerAnswer(answer, () => {
+        try {
+            plugin.resolve("https://www.youtube.com/watch?v=nSn8cFxg6_8");
+        } catch (e) {
+            message = (e as Error).message;
+        }
+    });
+    return message;
+}
+
+test("resolve reports YouTube's reason when the video is refused", () => {
+    const message = resolveError({
+        playabilityStatus: { status: "LOGIN_REQUIRED", reason: "Sign in to confirm you're not a bot" },
+    });
+    assertEqual(message, "YouTube refused the video: Sign in to confirm you're not a bot");
+});
+
+test("resolve reports the status when YouTube gives no reason", () => {
+    const message = resolveError({ playabilityStatus: { status: "UNPLAYABLE" } });
+    assertEqual(message, "YouTube refused the video: UNPLAYABLE");
+});
+
+test("resolve picks the best combined format of a playable video", () => {
+    withPlayerAnswer({
+        playabilityStatus: { status: "OK" },
+        videoDetails: { title: "Clip" },
+        streamingData: {
+            formats: [
+                { url: "https://cdn.test/360", height: 360, qualityLabel: "360p", mimeType: "video/mp4; codecs=x" },
+                { url: "https://cdn.test/720", height: 720, qualityLabel: "720p", mimeType: "video/mp4; codecs=x", contentLength: "42" },
+            ],
+        },
+    }, () => {
+        const result = plugin.resolve("https://www.youtube.com/watch?v=nSn8cFxg6_8");
+        assertEqual(result.name, "Clip");
+        assertEqual(result.downloads[0].url, "https://cdn.test/720");
+        assertEqual(result.downloads[0].filename, "Clip.mp4");
+        assertEqual(result.downloads[0].filesize, 42);
+    });
+});
+
 // --- Integration tests (require network access to YouTube) ---
 // These skip automatically when YouTube is unreachable (CI, firewalled envs).
 
