@@ -411,7 +411,7 @@ impl Coordinator {
         };
 
         // Try URL resolution: plugins → extractors → raw URL fallback
-        let (entries, download_dir) = match self.resolve_url(url).await {
+        let (entries, download_dir) = match self.resolve_url(url).await? {
             Some(package) => {
                 let mut entries = self.expand_entries(url, &package).await;
                 if entries.is_empty() {
@@ -542,12 +542,19 @@ impl Coordinator {
                 out.push(entry.clone());
                 continue;
             }
-            let Some(sub) = self.resolve_url(&entry.url).await else {
-                warn!(
-                    "Could not resolve entry {} of {added_url}; skipped",
-                    entry.url
-                );
-                continue;
+            let sub = match self.resolve_url(&entry.url).await {
+                Ok(Some(sub)) => sub,
+                Ok(None) => {
+                    warn!(
+                        "Could not resolve entry {} of {added_url}; skipped",
+                        entry.url
+                    );
+                    continue;
+                }
+                Err(e) => {
+                    warn!("Entry {} of {added_url} skipped: {e}", entry.url);
+                    continue;
+                }
             };
             for inner in sub.downloads {
                 if inner.url != entry.url && self.claimed_by(&inner.url, &package.resolver).await {
@@ -1188,22 +1195,27 @@ impl Coordinator {
         Ok(count)
     }
 
-    /// Try each registered URL resolver in order. Returns None if no resolver matches.
-    async fn resolve_url(&self, url: &str) -> Option<ResolvedPackage> {
+    /// Try each registered URL resolver in order. `Ok(None)` if no resolver
+    /// claims the URL; the error of the first one that claims it and fails.
+    async fn resolve_url(&self, url: &str) -> Result<Option<ResolvedPackage>, crate::Error> {
         for resolver in &self.resolvers {
-            match resolver.resolve(url).await {
+            match resolver
+                .resolve(url)
+                .await
+                .map_err(|e| crate::Error::Other(e.to_string()))?
+            {
                 Some(resolved) => {
                     info!(
                         "URL resolved: {url} → {} download(s) by {}",
                         resolved.downloads.len(),
                         resolved.resolver
                     );
-                    return Some(resolved);
+                    return Ok(Some(resolved));
                 }
                 None => continue,
             }
         }
-        None
+        Ok(None)
     }
 }
 

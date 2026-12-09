@@ -25,8 +25,8 @@ use crate::password;
 
 /// Longest username accepted, in UTF-8 bytes.
 pub const MAX_USERNAME_BYTES: usize = 256;
-/// Shortest password accepted, in UTF-8 bytes (the setup wizard's rule).
-pub const MIN_PASSWORD_BYTES: usize = 8;
+/// Shortest password accepted, in characters (setup uses the same rule).
+pub const MIN_PASSWORD_CHARS: usize = 4;
 /// Longest password accepted, in UTF-8 bytes; bounds the hashing work.
 pub const MAX_PASSWORD_BYTES: usize = 1024;
 
@@ -56,9 +56,10 @@ fn username_ok(name: &str) -> bool {
         && name != DESKTOP_PRINCIPAL
 }
 
-/// Whether `password` (non-empty) may become the admin password (AC-05).
-fn password_ok(password: &str) -> bool {
-    (MIN_PASSWORD_BYTES..=MAX_PASSWORD_BYTES).contains(&password.len())
+/// Whether `password` may become the admin password (AC-05): at least
+/// [`MIN_PASSWORD_CHARS`] characters, at most [`MAX_PASSWORD_BYTES`] bytes.
+pub fn password_ok(password: &str) -> bool {
+    password.len() <= MAX_PASSWORD_BYTES && password.chars().count() >= MIN_PASSWORD_CHARS
 }
 
 async fn change(
@@ -190,9 +191,12 @@ mod tests {
 
     #[test]
     fn password_rules() {
-        assert!(password_ok("12345678"));
-        assert!(password_ok(" spaced "));
-        assert!(!password_ok("1234567"));
+        assert!(password_ok("1234"));
+        assert!(password_ok(" sp "));
+        assert!(!password_ok("123"));
+        // Characters count, not bytes: three umlauts are six bytes.
+        assert!(!password_ok("äöü"));
+        assert!(password_ok("äöü1"));
         assert!(password_ok(&"p".repeat(MAX_PASSWORD_BYTES)));
         assert!(!password_ok(&"p".repeat(MAX_PASSWORD_BYTES + 1)));
     }

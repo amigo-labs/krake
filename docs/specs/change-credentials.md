@@ -52,11 +52,11 @@ document read before a login change would otherwise undo it when saved (AC-11).
 
 ## Acceptance criteria
 
-- [x] AC-01 (event): When a signed-in user submits a new password of at least 8 characters, then the server stores it, and the next login succeeds with the new password and fails with the old one.
+- [x] AC-01 (event): When a signed-in user submits a new password of at least 4 characters, then the server stores it, and the next login succeeds with the new password and fails with the old one.
 - [x] AC-02 (event): When a signed-in user submits a new username, then the next login succeeds with the new username and fails with the old one, and the password stays the same.
 - [x] AC-03 (event): When the username and the password are changed in one submission, then both take effect together, and a login with the new username and the new password succeeds.
 - [x] AC-04 (always): Krake trims leading and trailing whitespace from a submitted username; a username field that is missing, or equal to the current username after trimming, keeps the username, and a password field that is missing or empty keeps the password.
-- [x] AC-05 (error): If a submitted username is empty after trimming, longer than 256 bytes in UTF-8 or contains a control character, or is the reserved name `desktop`, or a submitted non-empty password is shorter than 8 or longer than 1 024 bytes in UTF-8 (the unit setup already counts in), or the body is not valid JSON of the expected shape, then the server refuses the change with a `4xx` status and a JSON body `{ "error": "<code>" }` — `invalid_username`, `invalid_password` or `invalid_body` — and the stored login is unchanged.
+- [x] AC-05 (error): If a submitted username is empty after trimming, longer than 256 bytes in UTF-8 or contains a control character, or is the reserved name `desktop`, or a submitted non-empty password is shorter than 4 characters or longer than 1 024 bytes in UTF-8 (setup applies the same rule), or the body is not valid JSON of the expected shape, then the server refuses the change with a `4xx` status and a JSON body `{ "error": "<code>" }` — `invalid_username`, `invalid_password` or `invalid_body` — and the stored login is unchanged.
 - [x] AC-06 (event): When the login is changed (a new username, or any non-empty password, even one equal to the old), then every browser session of the admin username except the one that made the change is signed out (its next API request is treated as having no login: `401`, unless `server.auth_mode` lets it in without one); the session that made the change stays signed in, and if it is an admin session, `GET /api/v1/me` reports the new username for it.
 - [x] AC-07 (event): When the login is changed, then API tokens, paired devices and desktop app sessions keep working.
 - [x] AC-08 (error): If the change is requested with an API token or the pre-shared token, then the server refuses it with `403` and `{ "error": "forbidden_principal" }`, and the stored login is unchanged.
@@ -97,7 +97,7 @@ No rate limit beyond the existing ones: the endpoint needs a login (or the
 | -------- | ----------------- |
 | Submission repeats the current username and leaves the password empty | `200`, nothing stored, no session signed out |
 | New username differs only by surrounding spaces | Trimmed; counts as unchanged if equal to the current one |
-| Password of exactly 8 characters, or with leading/trailing spaces | Accepted as typed; spaces are part of the password (setup does the same) |
+| Password of exactly 4 characters, or with leading/trailing spaces | Accepted as typed; spaces are part of the password (setup does the same) |
 | Very long username or password (e.g. 10 000 characters) | Refused (AC-05), so a request cannot make the server hash megabytes |
 | Username with a newline, tab or other control character | Refused (AC-05): it could not be typed back at the login |
 | Username with non-ASCII letters (`Jürgen`) | Accepted and compared exactly as stored, like at login today |
@@ -118,7 +118,7 @@ No rate limit beyond the existing ones: the endpoint needs a login (or the
 | Requests let in without login may change the login (AC-09) | They already have full control, including the config (Entscheidung 18) | None beyond what `auth_mode` already allows |
 | Desktop app sessions survive a change (AC-07) | They are not bound to the admin credentials; signing them out would break the desktop window until the next launch | None |
 | Length limits 256 (username) / 1 024 (password) | Bounds the work of hashing; far above any real login | A password manager producing > 1 024 characters is refused |
-| Same minimum password length as setup (8 bytes) | One rule for the same secret | A short non-ASCII password counts its bytes, not its letters |
+| Same minimum password length as setup (4 characters) | One rule for the same secret; the user decides how strong the password is | A 4-character password is quick to guess; the login rate limit is the remaining guard |
 
 ## Open questions
 
@@ -155,6 +155,10 @@ No rate limit beyond the existing ones: the endpoint needs a login (or the
 
 ## Decisions
 
+- 2026-12-09: Minimum password length lowered from 8 bytes to 4 characters,
+  counted in characters, for setup and the account form alike — the user's
+  choice: people may pick what they want. The 1 024-byte cap stays (it bounds
+  the hashing work).
 - 2026-11-26: No current password required — the user's choice; the guard is
   the principal (AC-08) instead.
 - 2026-11-26: Other browser sessions are signed out, API tokens, paired

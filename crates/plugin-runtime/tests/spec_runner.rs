@@ -53,6 +53,9 @@ const YOUTUBE_OFFLINE_TESTS: &[&str] = &[
     "urlPattern matches youtube URLs",
     "has resolve function",
     "has checkOnline function",
+    "resolve reports YouTube's reason when the video is refused",
+    "resolve reports the status when YouTube gives no reason",
+    "resolve picks the best combined format of a playable video",
 ];
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

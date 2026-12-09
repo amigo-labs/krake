@@ -86,6 +86,27 @@ test("AC-10: a folder resolves to its files and subfolder links", () => {
     }
 });
 
+test("a rate-limited answer is reported as such", () => {
+    const expected =
+        "gofile is rate-limiting requests from this address; wait a minute, then add the link again";
+    const answers = [
+        { status: 429, body: "Too Many Requests" },
+        { status: 429, body: JSON.stringify({ status: "error-rateLimit" }) },
+        { status: 200, body: JSON.stringify({ status: "error-rateLimit" }) },
+    ];
+    for (const answer of answers) {
+        install({ "GET https://api.gofile.io/contents/AbC123": () => answer });
+        krake.storageSet("account_token", "stored-token");
+        let message = "";
+        try {
+            plugin.resolve("https://gofile.io/d/AbC123");
+        } catch (e) {
+            message = (e as Error).message;
+        }
+        assertEqual(message, expected);
+    }
+});
+
 test("AC-10: the stored guest account is reused", () => {
     const fake = install({
         "GET https://api.gofile.io/contents/AbC123": () => ({ status: 200, body: JSON.stringify(FOLDER) }),

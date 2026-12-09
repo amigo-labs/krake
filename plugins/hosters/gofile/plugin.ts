@@ -24,12 +24,22 @@ function folderId(url: string): string {
     return id;
 }
 
-function parseReply(body: string, what: string): GofileReply {
+const RATE_LIMITED =
+    "gofile is rate-limiting requests from this address; wait a minute, then add the link again";
+
+function parseReply(resp: HttpResponse, what: string): GofileReply {
+    // A rate-limited answer is HTTP 429, with or without a JSON body.
+    if (resp.status === 429) throw new Error(RATE_LIMITED);
+    let reply: GofileReply;
     try {
-        return JSON.parse(body);
+        reply = JSON.parse(resp.body);
     } catch (e) {
-        throw new Error("gofile: " + what + " returned invalid JSON");
+        throw new Error("gofile: " + what + " returned invalid JSON (HTTP " + resp.status + ")");
     }
+    if (typeof reply.status === "string" && /rate/i.test(reply.status)) {
+        throw new Error(RATE_LIMITED);
+    }
+    return reply;
 }
 
 function baseHeaders(): Record<string, string> {
@@ -47,7 +57,7 @@ function accountToken(fresh: boolean): string {
         if (stored) return stored;
     }
     const resp = krake.httpPost(API + "/accounts", "{}", "application/json", { headers: baseHeaders() });
-    const reply = parseReply(resp.body, "account creation");
+    const reply = parseReply(resp, "account creation");
     if (reply.status !== "ok" || !reply.data || !reply.data.token) {
         throw new Error("gofile: could not create a guest account (" + reply.status + ")");
     }
@@ -67,7 +77,7 @@ function fetchContent(id: string, token: string): GofileReply {
     headers["X-Website-Token"] = websiteToken(token);
     headers["X-BL"] = LANGUAGE;
     const resp = krake.httpGet(API + "/contents/" + id + query, { headers });
-    return parseReply(resp.body, "folder listing");
+    return parseReply(resp, "folder listing");
 }
 
 /** The download URL of a file entry: `link`, or `directLink` when gofile
@@ -107,7 +117,7 @@ function folderEntry(folder: any): DownloadInfo {
 module.exports = {
     id: "gofile",
     name: "Gofile",
-    version: "1.0.1",
+    version: "1.0.2",
     apiVersion: 1,
     permissions: { domains: ["api.gofile.io"] },
     description: "Downloads gofile.io folders (every file, subfolders one level deep)",

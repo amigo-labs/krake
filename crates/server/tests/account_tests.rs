@@ -292,17 +292,14 @@ async fn ac05_invalid_input_is_refused_and_changes_nothing() {
             serde_json::json!({ "username": "desktop" }),
             "invalid_username",
         ),
-        (
-            serde_json::json!({ "password": "short12" }),
-            "invalid_password",
-        ),
+        (serde_json::json!({ "password": "abc" }), "invalid_password"),
         (
             serde_json::json!({ "password": "p".repeat(1025) }),
             "invalid_password",
         ),
         // Valid username, invalid password: nothing of it is stored.
         (
-            serde_json::json!({ "username": "chief", "password": "short" }),
+            serde_json::json!({ "username": "chief", "password": "äöü" }),
             "invalid_password",
         ),
         (serde_json::json!({ "username": 5 }), "invalid_body"),
@@ -327,7 +324,7 @@ async fn ac05_invalid_input_is_refused_and_changes_nothing() {
     let answer: serde_json::Value = res.json().await.unwrap();
     assert_eq!(answer["error"], "invalid_body");
 
-    // The limits themselves are allowed: 256 bytes, 8 and 1 024 bytes.
+    // The limits themselves are allowed: 256 bytes, 4 characters and 1 024 bytes.
     let (status, _) = s
         .change(
             &c,
@@ -338,11 +335,11 @@ async fn ac05_invalid_input_is_refused_and_changes_nothing() {
     let (status, _) = s
         .change(
             &c,
-            serde_json::json!({ "username": "Jürgen", "password": "12345678" }),
+            serde_json::json!({ "username": "Jürgen", "password": "äöü1" }),
         )
         .await;
     assert_eq!(status, 200);
-    assert_eq!(s.login_status(&browser(), "Jürgen", "12345678").await, 200);
+    assert_eq!(s.login_status(&browser(), "Jürgen", "äöü1").await, 200);
 }
 
 #[tokio::test]
