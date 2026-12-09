@@ -44,9 +44,9 @@ async fn main() -> anyhow::Result<()> {
             krake_core::env::var("KRAKE_SETUP_PASSWORD"),
         )
     {
-        if user.trim().is_empty() || pw.len() < 8 {
+        if user.trim().is_empty() || !krake_server::account::password_ok(&pw) {
             tracing::error!(
-                "KRAKE_SETUP_USER / KRAKE_SETUP_PASSWORD provided but invalid (user empty or password < 8 chars)"
+                "KRAKE_SETUP_USER / KRAKE_SETUP_PASSWORD provided but invalid (user empty or password < 4 characters)"
             );
             anyhow::bail!("invalid setup env vars");
         }

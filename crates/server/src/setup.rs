@@ -64,10 +64,10 @@ async fn complete(
     if auth.setup_complete().await {
         return (StatusCode::GONE, "setup already complete").into_response();
     }
-    if req.username.trim().is_empty() || req.password.len() < 8 {
+    if req.username.trim().is_empty() || !crate::account::password_ok(&req.password) {
         return (
             StatusCode::BAD_REQUEST,
-            "username required and password must be >= 8 chars",
+            "username required and password must be at least 4 characters",
         )
             .into_response();
     }

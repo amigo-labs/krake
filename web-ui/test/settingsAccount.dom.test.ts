@@ -66,16 +66,16 @@ describe("the account form (AC-12)", () => {
   it("shows the server's refusal and keeps what was typed", async () => {
     setup();
     const fetchMock = answer(400, { error: "invalid_password" });
-    type("new-password", "short");
-    type("repeat-password", "short");
+    type("new-password", "abc");
+    type("repeat-password", "abc");
     save().click();
     await vi.waitFor(() => {
       flushSync();
       expect(text()).toContain(translations.en["account.error_invalid_password"]);
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(input("new-password").value).toBe("short");
-    expect(input("repeat-password").value).toBe("short");
+    expect(input("new-password").value).toBe("abc");
+    expect(input("repeat-password").value).toBe("abc");
   });
 });
 

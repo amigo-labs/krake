@@ -20,7 +20,7 @@
   let passwordConfirm = $state("");
   let error = $state("");
 
-  const MIN_PASSWORD = 8;
+  const MIN_PASSWORD = 4;
 
   onMount(async () => {
     try {
@@ -56,7 +56,7 @@
   );
 
   let passwordError = $derived(
-    password && password.length < MIN_PASSWORD
+    password && [...password].length < MIN_PASSWORD
       ? tr($locale, "setup.password_too_short", { min: MIN_PASSWORD })
       : "",
   );
@@ -81,7 +81,7 @@
       error = tr($locale, "setup.username_required");
       return;
     }
-    if (password.length < MIN_PASSWORD) {
+    if ([...password].length < MIN_PASSWORD) {
       error = tr($locale, "setup.password_too_short", { min: MIN_PASSWORD });
       return;
     }
