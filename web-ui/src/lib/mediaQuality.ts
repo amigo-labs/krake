@@ -11,3 +11,19 @@ export function mediaQualityOr(value: unknown): MediaQualityName {
     ? (value as MediaQualityName)
     : "best";
 }
+
+/** Most links one `POST /plugins/suggest` may carry; the server refuses more. */
+export const MEDIA_LOOKUP_LIMIT = 1000;
+
+/** Whether any of `urls` is handled by a plugin that honours the media
+ *  options, asked in parts the server accepts (AC-13). Stops at the first
+ *  part that says yes. */
+export async function anySupportsMediaOptions(
+  urls: string[],
+  check: (part: string[]) => Promise<boolean>,
+): Promise<boolean> {
+  for (let i = 0; i < urls.length; i += MEDIA_LOOKUP_LIMIT) {
+    if (await check(urls.slice(i, i + MEDIA_LOOKUP_LIMIT))) return true;
+  }
+  return false;
+}

@@ -220,13 +220,13 @@ spec stays within formats that already carry sound.
 | AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | built |        |
 | AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | built |        |
 | AC-06 | `a_plugin_declares_media_option_support`, YouTube: "AC-06: declares support for the media options" (plugin.spec.ts); (crates/plugin-runtime/tests/media_options_tests.rs); `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-07 | `ac07_an_add_with_a_quality_resolves_every_link_with_it`, `ac07_an_add_without_a_quality_uses_the_global_setting_of_that_moment`, `ac07_a_batch_keeps_the_setting_it_was_received_with` (crates/server/tests/media_quality_tests.rs); web UI: "AC-07 sends no quality when the setting could not be read …" (web-ui/test/mediaQuality.dom.test.ts) | built |        |
+| AC-07 | `ac07_an_add_with_a_quality_resolves_every_link_with_it`, `ac07_an_add_without_a_quality_uses_the_global_setting_of_that_moment`, `ac07_a_batch_keeps_the_setting_it_was_received_with`, through the real plugin resolver: `ac07_the_plugin_gets_the_quality_of_the_add` (crates/server/tests/media_quality_tests.rs); web UI: "AC-07 sends no quality when the setting could not be read …" (web-ui/test/mediaQuality.dom.test.ts) | built |        |
 | AC-08 | `ac08_an_add_with_an_unknown_quality_is_refused_and_queues_nothing` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-09 | "AC-09: Best picks the highest format with sound" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 | AC-10 | "AC-10: a limit picks …", "AC-10: when every format is above the limit …", "AC-10: resolution is the quality label's number …", "AC-10: equal resolutions …" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 | AC-11 | "AC-11: audio only picks the audio stream with the highest bitrate", "AC-11: audio only keeps to the original track" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 | AC-12 | `ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued` (crates/server/tests/media_quality_tests.rs); "AC-12: audio only without an audio stream fails" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
-| AC-13 | "AC-13 shows the selector, preselected with the global setting, …", "AC-13 shows no selector …" (web-ui/test/mediaQuality.dom.test.ts); server side in `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-13 | "AC-13 shows the selector, preselected with the global setting, …", "AC-13 shows no selector …", "AC-13 asks in parts of at most 1 000 links …" (web-ui/test/mediaQuality.dom.test.ts); server side in `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-14 | "AC-14 sends the chosen quality for every link of the add", "AC-14 sends no quality while the selector is hidden" (web-ui/test/mediaQuality.dom.test.ts) | built |        |
 | AC-15 | "AC-15 names the setting and the values in German" (web-ui/test/mediaQuality.dom.test.ts); every literal key in both languages: web-ui/test/i18nKeys.test.ts | built |        |
 | AC-16 | `ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued` (crates/server/tests/media_quality_tests.rs); "AC-16: no format with sound fails instead of a silent video" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
@@ -281,3 +281,12 @@ spec stays within formats that already carry sound.
   leaves the other links of a batch queued (AC-12, AC-16) was green at once:
   the batch handler already reported per-link errors; the test only proves
   it.
+- 2026-12-14 (build, verification round 2): The add dialog asks whether a
+  link's plugin supports the options in parts of at most 1 000 links (the
+  limit of `POST /plugins/suggest`), so a longer list still shows the
+  selector (AC-13). A server test now goes through the real plugin resolver
+  with an echo plugin, so a break between server and plugin shows (AC-07).
+- 2026-12-14 (build, verification round 2): Direct downloads without a
+  server (`krake <URL>`, `krake get`) resolve with Best: they have no
+  server and no global setting. "The CLI" in AC-07 means `krake add`, which
+  queues on the server.

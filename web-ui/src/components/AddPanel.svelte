@@ -11,7 +11,7 @@
   import { onDestroy } from "svelte";
   import { checkMediaOptions, getConfig } from "../lib/api";
   import { createSuggestionLookup } from "../lib/pluginSuggest";
-  import { mediaQualityOr, type MediaQualityName } from "../lib/mediaQuality";
+  import { anySupportsMediaOptions, mediaQualityOr, type MediaQualityName } from "../lib/mediaQuality";
 
   let urlInput = $state("");
   let loading = $state(false);
@@ -46,7 +46,7 @@
     () => {},
   );
   const mediaLookup = createSuggestionLookup<boolean>({
-    fetch: checkMediaOptions,
+    fetch: (urls) => anySupportsMediaOptions(urls, checkMediaOptions),
     onResult: (supported) => (showQuality = supported),
     empty: false,
   });

@@ -115,6 +115,26 @@ describe("add dialog quality selector", () => {
   });
 });
 
+describe("add dialog with a long list", () => {
+  it("AC-13 asks in parts of at most 1 000 links and shows the selector for a link in a later part", async () => {
+    api.getConfig.mockResolvedValue({ media: { quality: "best" } });
+    // The server refuses more than 1 000 links per lookup.
+    api.checkMediaOptions.mockImplementation(async (urls: string[]) => {
+      if (urls.length > 1000) throw new Error("400");
+      return urls.some((u) => u.includes("youtube.com"));
+    });
+    const links = Array.from({ length: 1500 }, (_, i) => `https://example.com/f/${i}`);
+    links.push("https://www.youtube.com/watch?v=aaaaaaaaaaa");
+    openPanel(links.join("\n"));
+
+    await vi.waitFor(() => {
+      flushSync();
+      expect(selector()).not.toBeNull();
+    });
+    for (const [urls] of api.checkMediaOptions.mock.calls) expect(urls.length).toBeLessThanOrEqual(1000);
+  });
+});
+
 describe("add dialog without the global setting", () => {
   it("AC-07 sends no quality when the setting could not be read and nothing was chosen", async () => {
     api.getConfig.mockRejectedValue(new Error("offline"));
