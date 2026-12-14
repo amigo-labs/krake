@@ -14,6 +14,7 @@
   import ContextMenu from "../ContextMenu.svelte";
   import Icon from "@amigo-labs/krake-ui/components/Icon.svelte";
   import IconButton from "@amigo-labs/krake-ui/components/IconButton.svelte";
+  import Button from "@amigo-labs/krake-ui/components/Button.svelte";
   import ChunkViz from "@amigo-labs/krake-ui/components/ChunkViz.svelte";
   import ProgressBar from "@amigo-labs/krake-ui/components/ProgressBar.svelte";
 
@@ -58,6 +59,20 @@
   let checked = $derived($selectedIds.has(download.id));
 
   let contextMenu = $state<{ x: number; y: number } | null>(null);
+
+  // Arming and disarming the delete swaps the trash button for the "Sure?"
+  // button; whoever had the focus on one keeps it on the other, so a second
+  // Enter confirms.
+  let deleteSlot = $state<HTMLElement>();
+  let deleteHadFocus = false;
+  $effect.pre(() => {
+    void actions.confirmingDelete;
+    deleteHadFocus = !!deleteSlot?.contains(document.activeElement);
+  });
+  $effect(() => {
+    void actions.confirmingDelete;
+    if (deleteHadFocus) deleteSlot?.querySelector("button")?.focus();
+  });
 
   function openMenu(e: MouseEvent) {
     e.preventDefault();
@@ -228,19 +243,34 @@
         onclick={() => actions.resume()}
       />
     {/if}
-    <!-- The label tracks the two-step state; a static label would override
-         the visible "Sure?" and leave screen-reader users with no signal. -->
-    <IconButton
-      icon="trash"
-      tone="danger"
-      size={variant === "row" ? "sm" : "md"}
-      pressed={actions.confirmingDelete || undefined}
-      label={actions.confirmingDelete
-        ? tr($locale, "action.confirm_delete_named", { name: label })
-        : tr($locale, "action.delete_named", { name: label })}
-      disabled={actions.busy}
-      onclick={() => actions.requestDelete()}
-    />
+    <!-- The first press arms the delete and the button then reads "Sure?":
+         a pressed icon alone looked as if the press had done nothing. The
+         label tracks the two-step state for screen readers. -->
+    <span class="dl-delete" bind:this={deleteSlot}>
+      {#if actions.confirmingDelete}
+        <Button
+          variant="soft"
+          tone="danger"
+          size="sm"
+          iconLeft="trash"
+          aria-pressed="true"
+          aria-label={tr($locale, "action.confirm_delete_named", { name: label })}
+          disabled={actions.busy}
+          onclick={() => actions.requestDelete()}
+        >
+          {tr($locale, "action.sure")}
+        </Button>
+      {:else}
+        <IconButton
+          icon="trash"
+          tone="danger"
+          size={variant === "row" ? "sm" : "md"}
+          label={tr($locale, "action.delete_named", { name: label })}
+          disabled={actions.busy}
+          onclick={() => actions.requestDelete()}
+        />
+      {/if}
+    </span>
   </div>
 </div>
 </div>
@@ -565,6 +595,10 @@
 
   .card .dl-actions {
     align-self: flex-end;
+  }
+
+  .dl-delete {
+    display: contents;
   }
 
   /* The narrow layout, keyed to the width the row really has (a phone, or
