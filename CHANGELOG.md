@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.1.21](https://github.com/amigo-labs/krake/compare/v0.1.20...v0.1.21) (2026-12-14)
+
+
+### Features
+
+* configurable YouTube quality and audio only ([a8bbbd4](https://github.com/amigo-labs/krake/commit/a8bbbd4a552c85573239fd7e36132f7c32f5bd5f))
+* **core:** media quality setting passed to resolvers (AC-01, AC-07) ([e9ab539](https://github.com/amigo-labs/krake/commit/e9ab539c1608febaee7ccc3889e34075a49f9255))
+* **plugin-runtime:** pass media options to resolve(url, options) (AC-04, AC-05) ([05b6fd7](https://github.com/amigo-labs/krake/commit/05b6fd74cdc3fa2901f8f1e4cc9b68ce589ffa84))
+* **plugins:** YouTube quality limit and audio only (AC-06, AC-09 to AC-12, AC-16) ([8b8457e](https://github.com/amigo-labs/krake/commit/8b8457eb8435f82583e8a7ceb3d5f5a64f5614cf))
+* **server:** quality per add, plugin media-option support in the API (AC-02, AC-03, AC-06, AC-07, AC-08) ([b849b9f](https://github.com/amigo-labs/krake/commit/b849b9f448794464e465e5b8a634d93f882a233d))
+* **web-ui:** video quality setting and per-add selector (AC-02, AC-13, AC-14, AC-15) ([15d3dc8](https://github.com/amigo-labs/krake/commit/15d3dc80e51ab62dbf548115462a10cae042180a))
+
+
+### Bug Fixes
+
+* **server:** a batch keeps the quality setting it was received with (AC-07, AC-12, AC-16) ([b95be19](https://github.com/amigo-labs/krake/commit/b95be198e4bcbdfb12aa3015eece645b71f9c0d7))
+* **web-ui:** ask about media-option support in parts of 1 000 links (AC-13) ([0364e1e](https://github.com/amigo-labs/krake/commit/0364e1e0c87720899cc3c90963f95777a8eba165))
+* **web-ui:** leave the quality to the server when the setting could not be read (AC-07) ([2e4f3db](https://github.com/amigo-labs/krake/commit/2e4f3db5a8c1feeae7141d38e5b7546ca2cb85d8))
+
 ## [0.1.20](https://github.com/amigo-labs/krake/compare/v0.1.19...v0.1.20) (2026-12-09)
 
 
