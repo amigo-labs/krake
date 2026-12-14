@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { AppConfig } from "../../lib/api";
   import { locale, tr } from "../../lib/i18n";
+  import { mediaQualityOr } from "../../lib/mediaQuality";
+  import QualitySelect from "../QualitySelect.svelte";
 
   let { config, onsave }: { config: AppConfig; onsave: () => void } = $props();
   const inputStyle =
@@ -44,6 +46,19 @@
         <span class="text-sm" style="color: var(--text-secondary)">{tr($locale, "settings.speed_limit_hint")}</span>
       </div>
     </div>
+    <div class="quality-setting">
+      <span class="quality-label">{tr($locale, "settings.video_quality")}</span>
+      <QualitySelect
+        name="media-quality"
+        label={tr($locale, "settings.video_quality")}
+        bind:value={
+          // A server from before the setting sends no `media` section.
+          () => mediaQualityOr(config.media?.quality),
+          (quality) => (config.media = { ...config.media, quality })
+        }
+      />
+      <span class="quality-hint">{tr($locale, "settings.video_quality_hint")}</span>
+    </div>
     <div>
       <h4 class="text-sm font-semibold mb-3" style="color: var(--text-primary)">{tr($locale, "settings.retry_behavior")}</h4>
       <div class="space-y-3">
@@ -73,3 +88,23 @@
     >{tr($locale, "common.save")}</button>
   </div>
 </section>
+
+<style>
+  .quality-setting {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+  }
+
+  .quality-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .quality-hint {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+  }
+</style>

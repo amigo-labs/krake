@@ -500,12 +500,26 @@ impl PluginLoader {
         plugin_id: &str,
         url: &str,
     ) -> Result<DownloadPackage, crate::Error> {
+        self.resolve_with(plugin_id, url, &crate::types::MediaOptions::default())
+            .await
+    }
+
+    /// Resolve `url` with the media options of an add: they reach the
+    /// plugin as the second argument of `resolve(url, options)`.
+    pub async fn resolve_with(
+        &self,
+        plugin_id: &str,
+        url: &str,
+        options: &crate::types::MediaOptions,
+    ) -> Result<DownloadPackage, crate::Error> {
         let timeout = self.execution_timeout();
         let url = url.to_string();
+        let options = *options;
         let payload = self
             .execute(plugin_id, timeout, move |handle| Request::Resolve {
                 handle,
                 url,
+                options,
                 timeout_ms: timeout.as_millis() as u64,
             })
             .await?;

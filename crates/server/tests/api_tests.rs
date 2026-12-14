@@ -1524,7 +1524,7 @@ async fn suggest_ac01_ac02_a_list_of_links_gets_hoster_suggestions() {
             "domains": ["api.hoster.test"],
             "urls": ["https://hoster.test/a", "https://hoster.test/b"],
             "action": "install"
-        }]})
+        }], "media_options": false })
     );
 }
 
@@ -1537,7 +1537,10 @@ async fn suggest_ac07_an_unreachable_registry_means_no_install_suggestion() {
     )
     .await;
     assert_eq!(status, 200, "{body}");
-    assert_eq!(body, serde_json::json!({ "suggestions": [] }));
+    assert_eq!(
+        body,
+        serde_json::json!({ "suggestions": [], "media_options": false })
+    );
 }
 
 #[tokio::test]
@@ -1579,7 +1582,10 @@ async fn suggest_ac08_bad_lists_are_refused() {
     );
     let (status, body) = suggest_body(addr, serde_json::json!({ "urls": [] })).await;
     assert_eq!(status, 200);
-    assert_eq!(body, serde_json::json!({ "suggestions": [] }));
+    assert_eq!(
+        body,
+        serde_json::json!({ "suggestions": [], "media_options": false })
+    );
 }
 
 #[tokio::test]
