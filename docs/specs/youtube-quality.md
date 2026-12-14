@@ -217,8 +217,8 @@ spec stays within formats that already carry sound.
 | AC-01 |      | open   |        |
 | AC-02 |      | open   |        |
 | AC-03 |      | open   |        |
-| AC-04 |      | open   |        |
-| AC-05 |      | open   |        |
+| AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | built |        |
+| AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | built |        |
 | AC-06 |      | open   |        |
 | AC-07 |      | open   |        |
 | AC-08 |      | open   |        |

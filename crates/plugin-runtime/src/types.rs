@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// A download package — groups related downloads together.
 /// Returned by a plugin's resolve() function.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DownloadPackage {
     /// Package name shown in the UI.
     pub name: String,
@@ -26,7 +26,7 @@ pub enum DownloadProtocol {
 }
 
 /// A single downloadable file within a package.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DownloadInfo {
     pub url: String,
     pub filename: Option<String>,
@@ -40,6 +40,19 @@ pub struct DownloadInfo {
     /// Protocol hint for the download engine. Defaults to "http".
     #[serde(default)]
     pub protocol: DownloadProtocol,
+}
+
+/// The media options of one add, passed to a plugin's `resolve(url,
+/// options)` as its second argument (docs/specs/youtube-quality.md). The
+/// default is "Best": no resolution limit, picture and sound.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaOptions {
+    /// Highest resolution wanted, as the shorter edge in pixels ("720p" is
+    /// 720); `None` for no limit.
+    pub max_resolution: Option<u32>,
+    /// Only the audio track.
+    pub audio_only: bool,
 }
 
 /// Online check result.
@@ -102,6 +115,10 @@ pub struct PluginMeta {
     /// the plugin's next successful call.
     #[serde(default)]
     pub failing: bool,
+    /// The plugin declared `mediaOptions: true`: it honours the media options
+    /// of `resolve`, so the add dialog offers a quality choice for its links.
+    #[serde(default)]
+    pub media_options: bool,
 }
 
 fn default_api_version() -> u32 {

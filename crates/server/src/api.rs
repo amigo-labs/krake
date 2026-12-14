@@ -1686,6 +1686,7 @@ mod plugin_response_tests {
             api_version: 1,
             permissions: PluginPermissions { domains },
             failing: false,
+            media_options: false,
         }
     }
 

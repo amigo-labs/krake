@@ -49,15 +49,21 @@ pub struct SingleTestResult {
     pub error: Option<String>,
 }
 
-/// Script that calls `resolve(url)` and leaves its outcome in VM-global
-/// state: it evaluates to the JSON result, `ERROR:<message>`, or `PENDING`
-/// when `resolve` returned a Promise that has not settled yet.
-pub(crate) fn resolve_script(url: &str) -> Result<String, crate::Error> {
+/// Script that calls `resolve(url, options)` and leaves its outcome in
+/// VM-global state: it evaluates to the JSON result, `ERROR:<message>`, or
+/// `PENDING` when `resolve` returned a Promise that has not settled yet.
+pub(crate) fn resolve_script(
+    url: &str,
+    options: &crate::types::MediaOptions,
+) -> Result<String, crate::Error> {
     // Serialise the URL as a JSON string literal — also a valid JS string
     // literal — so quotes/backslashes/control chars are escaped correctly
     // instead of relying on hand-rolled string escaping.
     let url_lit = serde_json::to_string(url)
         .map_err(|e| crate::Error::Execution(format!("failed to encode url: {e}")))?;
+    // An object literal: JSON is valid JS here.
+    let options_lit = serde_json::to_string(options)
+        .map_err(|e| crate::Error::Execution(format!("failed to encode options: {e}")))?;
 
     // We wrap the resolve call in a script that catches the Promise result
     Ok(format!(
@@ -69,7 +75,7 @@ pub(crate) fn resolve_script(url: &str) -> Result<String, crate::Error> {
             globalThis.__resolve_error = null;
             globalThis.__resolve_done = false;
 
-            var p = __plugin_exports.resolve({url_lit});
+            var p = __plugin_exports.resolve({url_lit}, {options_lit});
             if (p && typeof p.then === 'function') {{
                 p.then(function(r) {{
                     __resolve_result = JSON.stringify(r);

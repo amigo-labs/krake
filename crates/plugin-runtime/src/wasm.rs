@@ -565,10 +565,21 @@ impl WasmContext {
             .map(drop)
     }
 
-    /// Call `resolve(url)` and return its result as JSON. A returned Promise
-    /// is settled by driving the job queue.
+    /// Call `resolve(url)` with the default media options (Best) and return
+    /// its result as JSON.
     pub fn call_resolve(&self, url: &str, timeout: Duration) -> Result<String, crate::Error> {
-        let script = resolve_script(url)?;
+        self.call_resolve_with(url, &crate::types::MediaOptions::default(), timeout)
+    }
+
+    /// Call `resolve(url, options)` and return its result as JSON. A returned
+    /// Promise is settled by driving the job queue.
+    pub fn call_resolve_with(
+        &self,
+        url: &str,
+        options: &crate::types::MediaOptions,
+        timeout: Duration,
+    ) -> Result<String, crate::Error> {
+        let script = resolve_script(url, options)?;
         let deadline = Instant::now() + timeout;
         let what = b"resolve() eval failed";
         let mut result = self.op_string(Op::EvalString, &[script.as_bytes(), what], timeout)?;

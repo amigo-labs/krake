@@ -21,7 +21,7 @@ interface KrakePlugin {
     version: string;             // Semver, e.g. "1.0.0"
     apiVersion: number;          // Host-API major, currently 1 (see below)
     urlPattern: string;          // Regex matching URLs this plugin handles
-    resolve(url: string): DownloadPackage;
+    resolve(url: string, options?: MediaOptions): DownloadPackage;
 
     // ── Optional ──
     description?: string;
@@ -29,6 +29,7 @@ interface KrakePlugin {
     permissions?: {
         domains?: string[];      // Hosts krake.http* may reach (see below)
     };
+    mediaOptions?: boolean;      // true: resolve honours `options` (see below)
     checkOnline?(url: string): "online" | "offline" | "unknown";
     login?(username: string, password: string): boolean;
     supportsPremium?(): boolean;
@@ -131,6 +132,31 @@ permissions: { domains: ["api.real-debrid.com", "*.rdeb.io"] },
   the UI and installing them shows an explicit warning. Generic plugins such as
   `generic-http` are unscoped by necessity. The default will flip to
   deny-unless-declared once third-party plugins have migrated.
+
+### Media options (`resolve(url, options)`)
+
+Every call of `resolve` gets a second argument, the media options of the add:
+the quality the user chose in Settings ▸ Downloads or, for one add, in the
+add dialog (`docs/specs/youtube-quality.md`).
+
+```typescript
+interface MediaOptions {
+    maxResolution: number | null; // shorter edge in pixels ("720p" = 720); null = no limit
+    audioOnly: boolean;           // only the audio track
+}
+```
+
+| Setting | Options |
+| ------- | ------- |
+| Best | `{ maxResolution: null, audioOnly: false }` |
+| 720p / 480p / 360p | `{ maxResolution: 720 / 480 / 360, audioOnly: false }` |
+| Audio only | `{ maxResolution: null, audioOnly: true }` |
+
+A plugin that offers no quality choice ignores the argument; plugins written
+before it existed keep working unchanged (an additive change within host API
+1). A plugin that honours it declares `mediaOptions: true`, so the add dialog
+shows the quality selector for its links. `krake plugins test` passes Best;
+a spec file calls `resolve(url, options)` with whatever options a test needs.
 
 ## Data Types
 
