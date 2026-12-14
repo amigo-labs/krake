@@ -98,6 +98,77 @@ pub struct Config {
     pub nzbget_api: NzbGetApiConfig,
     #[serde(default)]
     pub server: ServerConfig,
+    #[serde(default)]
+    pub media: MediaConfig,
+}
+
+/// Quality of video downloads from plugins that offer a choice
+/// (docs/specs/youtube-quality.md).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct MediaConfig {
+    /// Used for every add that names no quality of its own.
+    #[serde(default)]
+    pub quality: MediaQuality,
+}
+
+/// One quality setting; its serialized name is the one the API and the
+/// configuration file use.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum MediaQuality {
+    /// The highest resolution with sound.
+    #[default]
+    #[serde(rename = "best")]
+    Best,
+    #[serde(rename = "720p")]
+    P720,
+    #[serde(rename = "480p")]
+    P480,
+    #[serde(rename = "360p")]
+    P360,
+    /// Only the audio track.
+    #[serde(rename = "audio")]
+    Audio,
+}
+
+impl MediaQuality {
+    /// Every setting, in the order the UI lists them.
+    pub const ALL: [MediaQuality; 5] = [
+        MediaQuality::Best,
+        MediaQuality::P720,
+        MediaQuality::P480,
+        MediaQuality::P360,
+        MediaQuality::Audio,
+    ];
+
+    /// The name the API and the configuration file use.
+    pub fn name(self) -> &'static str {
+        match self {
+            MediaQuality::Best => "best",
+            MediaQuality::P720 => "720p",
+            MediaQuality::P480 => "480p",
+            MediaQuality::P360 => "360p",
+            MediaQuality::Audio => "audio",
+        }
+    }
+
+    /// The setting with exactly this name (lower case).
+    pub fn from_name(name: &str) -> Option<MediaQuality> {
+        MediaQuality::ALL.into_iter().find(|q| q.name() == name)
+    }
+
+    /// The media options a plugin's `resolve` receives for this setting.
+    pub fn options(self) -> crate::protocol::MediaOptions {
+        let max_resolution = match self {
+            MediaQuality::P720 => Some(720),
+            MediaQuality::P480 => Some(480),
+            MediaQuality::P360 => Some(360),
+            MediaQuality::Best | MediaQuality::Audio => None,
+        };
+        crate::protocol::MediaOptions {
+            max_resolution,
+            audio_only: self == MediaQuality::Audio,
+        }
+    }
 }
 
 /// HTTP server binding and authentication.
@@ -369,6 +440,7 @@ impl Default for Config {
             features: FeatureFlags::default(),
             nzbget_api: NzbGetApiConfig::default(),
             server: ServerConfig::default(),
+            media: MediaConfig::default(),
         }
     }
 }

@@ -9,7 +9,7 @@ use tracing::{error, info, warn};
 use uuid::Uuid;
 
 use crate::bandwidth::BandwidthLimiter;
-use crate::config::Config;
+use crate::config::{Config, MediaQuality};
 use crate::postprocess;
 use crate::protocol::dash::DashDownloader;
 use crate::protocol::hls::HlsDownloader;
@@ -17,7 +17,7 @@ use crate::protocol::http::{DownloadProgress, HttpDownloader};
 use crate::protocol::usenet::UsenetConfig;
 use crate::protocol::usenet::UsenetDownloader;
 use crate::protocol::usenet::nntp::NntpServerConfig;
-use crate::protocol::{Protocol, ResolvedDownload, ResolvedPackage, UrlResolver};
+use crate::protocol::{MediaOptions, Protocol, ResolvedDownload, ResolvedPackage, UrlResolver};
 use crate::queue::QueueStatus;
 use crate::retry::{RetryOutcome, RetryPolicy, retry_with_policy};
 use crate::storage::{DownloadRow, Storage};
@@ -383,6 +383,26 @@ impl Coordinator {
         priority: i32,
         owner: Option<String>,
     ) -> Result<Vec<String>, crate::Error> {
+        self.add_download_all_with_quality(url, filename, category, priority, owner, None)
+            .await
+    }
+
+    /// [`add_download_all`](Self::add_download_all) with the quality of this
+    /// add: every resolve it triggers gets that quality's media options.
+    /// `None` takes the global setting as it stands now.
+    pub async fn add_download_all_with_quality(
+        &self,
+        url: &str,
+        filename: Option<String>,
+        category: Option<String>,
+        priority: i32,
+        owner: Option<String>,
+        quality: Option<MediaQuality>,
+    ) -> Result<Vec<String>, crate::Error> {
+        let options = match quality {
+            Some(quality) => quality.options(),
+            None => self.config.lock().await.media.quality.options(),
+        };
         // Duplicate detection: check if same URL is already queued/downloading.
         // Indexed point lookup rather than scanning every download.
         if let Some(dup_id) = self.storage.find_active_download_by_url(url).await? {
@@ -411,9 +431,9 @@ impl Coordinator {
         };
 
         // Try URL resolution: plugins → extractors → raw URL fallback
-        let (entries, download_dir) = match self.resolve_url(url).await? {
+        let (entries, download_dir) = match self.resolve_url(url, &options).await? {
             Some(package) => {
-                let mut entries = self.expand_entries(url, &package).await;
+                let mut entries = self.expand_entries(url, &package, &options).await;
                 if entries.is_empty() {
                     return Err(crate::Error::Other(format!(
                         "plugin '{}' returned no downloads for {url}",
@@ -535,6 +555,7 @@ impl Coordinator {
         &self,
         added_url: &str,
         package: &ResolvedPackage,
+        options: &MediaOptions,
     ) -> Vec<ResolvedDownload> {
         let mut out = Vec::with_capacity(package.downloads.len());
         for entry in &package.downloads {
@@ -542,7 +563,7 @@ impl Coordinator {
                 out.push(entry.clone());
                 continue;
             }
-            let sub = match self.resolve_url(&entry.url).await {
+            let sub = match self.resolve_url(&entry.url, options).await {
                 Ok(Some(sub)) => sub,
                 Ok(None) => {
                     warn!(
@@ -1197,10 +1218,14 @@ impl Coordinator {
 
     /// Try each registered URL resolver in order. `Ok(None)` if no resolver
     /// claims the URL; the error of the first one that claims it and fails.
-    async fn resolve_url(&self, url: &str) -> Result<Option<ResolvedPackage>, crate::Error> {
+    async fn resolve_url(
+        &self,
+        url: &str,
+        options: &MediaOptions,
+    ) -> Result<Option<ResolvedPackage>, crate::Error> {
         for resolver in &self.resolvers {
             match resolver
-                .resolve(url)
+                .resolve_with(url, options)
                 .await
                 .map_err(|e| crate::Error::Other(e.to_string()))?
             {
