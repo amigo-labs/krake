@@ -82,6 +82,9 @@ ENV KRAKE_CONFIG_DIR=/config
 ENV KRAKE_DOWNLOAD_DIR=/downloads
 ENV KRAKE_PLUGIN_DIR=/etc/krake/plugins
 ENV KRAKE_LOCALES_DIR=/etc/krake/locales
+# Tells the updater it runs in a container: the update banner then says to
+# pull the new image instead of offering a self-update.
+ENV KRAKE_DOCKER=1
 
 # Health check against the status endpoint
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=10s \
