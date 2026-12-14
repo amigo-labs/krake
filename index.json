@@ -202,13 +202,13 @@
     {
       "id": "youtube",
       "name": "YouTube",
-      "version": "1.1.1",
+      "version": "1.2.0",
       "description": "Download videos from YouTube",
       "author": "amigo-labs",
       "url_pattern": "https?://(www\\.)?(youtube\\.com/(watch|shorts|embed)|youtu\\.be/)",
       "min_app_version": null,
-      "sha256": "5c6c18cb8dc3f98f90dac8ab157c92c1bb62dfd36b9e39b03d66ae4d3c723ac3",
-      "download_url": "https://krake-registry.amigo-labs.dev/plugins/youtube/1.1.1/plugin.ts",
+      "sha256": "724f140e5e6d14b2c1dcf406df48d84b48dcb89f34cc599e05cdd1ee0a28e1c7",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/youtube/1.2.0/plugin.ts",
       "tags": [
         "hoster"
       ],
