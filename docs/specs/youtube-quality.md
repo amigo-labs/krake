@@ -219,17 +219,17 @@ spec stays within formats that already carry sound.
 | AC-03 | `ac03_an_unknown_quality_in_the_config_is_refused` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | built |        |
 | AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | built |        |
-| AC-06 | `a_plugin_declares_media_option_support` (crates/plugin-runtime/tests/media_options_tests.rs); `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-06 | `a_plugin_declares_media_option_support`, YouTube: "AC-06: declares support for the media options" (plugin.spec.ts); (crates/plugin-runtime/tests/media_options_tests.rs); `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-07 | `ac07_an_add_with_a_quality_resolves_every_link_with_it`, `ac07_an_add_without_a_quality_uses_the_global_setting_of_that_moment` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-08 | `ac08_an_add_with_an_unknown_quality_is_refused_and_queues_nothing` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-09 |      | open   |        |
-| AC-10 |      | open   |        |
-| AC-11 |      | open   |        |
-| AC-12 |      | open   |        |
+| AC-09 | "AC-09: Best picks the highest format with sound" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
+| AC-10 | "AC-10: a limit picks …", "AC-10: when every format is above the limit …", "AC-10: resolution is the quality label's number …", "AC-10: equal resolutions …" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
+| AC-11 | "AC-11: audio only picks the audio stream with the highest bitrate", "AC-11: audio only keeps to the original track" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
+| AC-12 | "AC-12: audio only without an audio stream fails" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 | AC-13 |      | open   |        |
 | AC-14 |      | open   |        |
 | AC-15 |      | open   |        |
-| AC-16 |      | open   |        |
+| AC-16 | "AC-16: no format with sound fails instead of a silent video" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 
 ## Decisions
 
@@ -257,3 +257,9 @@ spec stays within formats that already carry sound.
   `POST /api/v1/plugins/suggest` (list form), which the dialog already calls
   for the same links; the server answers with the plugin it would resolve
   each link with.
+- 2026-12-14 (build): "Original track" means the audio formats YouTube
+  marks with `audioTrack.audioIsDefault: true`; when no format carries the
+  mark (most videos have one track), every audio stream counts. Reason: it is
+  the only marker the player answer carries.
+- 2026-12-14 (build): The YouTube plugin's version goes to 1.2.0 (new
+  behaviour, new export), so installed copies update through the registry.

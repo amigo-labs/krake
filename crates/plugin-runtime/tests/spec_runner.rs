@@ -56,6 +56,17 @@ const YOUTUBE_OFFLINE_TESTS: &[&str] = &[
     "resolve reports YouTube's reason when the video is refused",
     "resolve reports the status when YouTube gives no reason",
     "resolve picks the best combined format of a playable video",
+    // docs/specs/youtube-quality.md
+    "AC-06: declares support for the media options",
+    "AC-09: Best picks the highest format with sound",
+    "AC-10: a limit picks the highest format at or below it",
+    "AC-10: when every format is above the limit, the lowest one",
+    "AC-10: resolution is the quality label's number, else the shorter edge",
+    "AC-10: equal resolutions go to the higher bitrate",
+    "AC-11: audio only picks the audio stream with the highest bitrate",
+    "AC-11: audio only keeps to the original track",
+    "AC-12: audio only without an audio stream fails",
+    "AC-16: no format with sound fails instead of a silent video",
 ];
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
