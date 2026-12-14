@@ -537,3 +537,124 @@ async fn ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued() {
         rows[0].url
     );
 }
+
+// ── AC-07 through the real plugin path ──────────────────────────────────
+
+/// The production resolver with a plugin that names its file after the
+/// media options it received.
+async fn spawn_with_echo_plugin(config: Config) -> (Server, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(dir.path().join("echo")).unwrap();
+    std::fs::write(
+        dir.path().join("echo").join("plugin.js"),
+        r#"module.exports = {
+    id: "echo", name: "Echo", version: "1.0.0", apiVersion: 1,
+    pluginType: "hoster", mediaOptions: true,
+    permissions: { domains: ["example.com"] },
+    urlPattern: "https?://example\\.com/echo/.+",
+    resolve(url, options) {
+        var name = "q-" + (options.maxResolution === null ? "none" : options.maxResolution) + "-" + (options.audioOnly ? "audio" : "av");
+        return { name: "x", downloads: [{ url: url.replace("/echo/", "/files/"), filename: name + ".bin", filesize: null, chunks_supported: true, max_chunks: null, headers: null, cookies: null, wait_seconds: null, mirrors: [] }] };
+    },
+};
+"#,
+    )
+    .unwrap();
+    let loader = Arc::new(
+        krake_plugin_runtime::loader::PluginLoader::new(
+            dir.path().to_path_buf(),
+            krake_plugin_runtime::sandbox::SandboxLimits::default(),
+        )
+        .unwrap(),
+    );
+    loader.discover().await.unwrap();
+    let resolver = Arc::new(krake_server::resolver::PluginUrlResolver::new(loader));
+
+    let config = Config {
+        max_concurrent_downloads: 0,
+        ..config
+    };
+    let state = krake_server::build_test_state_with_resolvers(config, vec![resolver]);
+    let app = krake_server::build_test_router(state.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let server = Server {
+        addr,
+        state,
+        recorder: Arc::new(Recorder::default()),
+    };
+    (server, dir)
+}
+
+impl Server {
+    async fn filename_of(&self, page: &str) -> String {
+        let stream = page.replace("/echo/", "/files/");
+        let rows = self
+            .state
+            .coordinator
+            .storage()
+            .list_downloads()
+            .await
+            .unwrap();
+        rows.into_iter()
+            .find(|r| r.url == stream)
+            .unwrap_or_else(|| panic!("{stream} not queued"))
+            .filename
+            .unwrap()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ac07_the_plugin_gets_the_quality_of_the_add() {
+    let mut config = Config::default();
+    config.media.quality = MediaQuality::P720;
+    let (server, _dir) = spawn_with_echo_plugin(config).await;
+
+    let resp = server
+        .post(
+            "/downloads",
+            serde_json::json!({ "url": "https://example.com/echo/1", "quality": "480p" }),
+        )
+        .await;
+    assert_eq!(resp.status(), 201, "{}", resp.text().await.unwrap());
+    let resp = server
+        .post(
+            "/downloads/batch",
+            serde_json::json!({ "urls": ["https://example.com/echo/2"], "quality": "audio" }),
+        )
+        .await;
+    assert_eq!(resp.status(), 201);
+    // Without a quality: the global setting.
+    let resp = server
+        .post(
+            "/downloads",
+            serde_json::json!({ "url": "https://example.com/echo/3" }),
+        )
+        .await;
+    assert_eq!(resp.status(), 201);
+    let resp = server
+        .post(
+            "/downloads/batch",
+            serde_json::json!({ "urls": ["https://example.com/echo/4"], "quality": "best" }),
+        )
+        .await;
+    assert_eq!(resp.status(), 201);
+
+    assert_eq!(
+        server.filename_of("https://example.com/echo/1").await,
+        "q-480-av.bin"
+    );
+    assert_eq!(
+        server.filename_of("https://example.com/echo/2").await,
+        "q-none-audio.bin"
+    );
+    assert_eq!(
+        server.filename_of("https://example.com/echo/3").await,
+        "q-720-av.bin"
+    );
+    assert_eq!(
+        server.filename_of("https://example.com/echo/4").await,
+        "q-none-av.bin"
+    );
+}
