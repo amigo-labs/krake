@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.22](https://github.com/amigo-labs/krake/compare/v0.1.21...v0.1.22) (2026-12-14)
+
+
+### Bug Fixes
+
+* **docker:** mark the image as Docker so the update banner says to pull ([82b0512](https://github.com/amigo-labs/krake/commit/82b05120116dd2b875afda819a996fb21245d0ed))
+* **docker:** mark the image as Docker so the update banner says to pull ([43a504c](https://github.com/amigo-labs/krake/commit/43a504c5f3ac4d37b9a4619f281878313b14259f))
+
 ## [0.1.21](https://github.com/amigo-labs/krake/compare/v0.1.20...v0.1.21) (2026-12-14)
 
 
