@@ -18,6 +18,11 @@ on:
       - "crates/cli/**"
       - "Cargo.lock"
       - ".github/workflows/registry-publish.yml"
+  # Daily catch-up: a push run that failed, was cancelled or never started
+  # leaves the branch behind `main`; this run republishes the state of `main`.
+  # An unchanged registry adds no commit.
+  schedule:
+    - cron: "41 3 * * *"
   workflow_dispatch:
 
 # Runs never overlap; a newer push waits for the running one.
