@@ -262,7 +262,7 @@ files.
 > Completed: 2026-11-22
 
 - `krake plugins registry build|sign|check|publish` (hidden): builds `index.json` and versioned artifacts from `plugins/` with the real plugin runtime, signs the index with the update key and pushes one commit per change to the branch `registry`.
-- GitHub Actions publish the registry on every relevant push to `main` (`registry-publish.yml`) and check plugin versions against it in every pull request (`ci.yml` job "Plugin registry check").
+- GitHub Actions publish the registry on every relevant push to `main` and once a day as a catch-up for a missed run (`registry-publish.yml`) and check plugin versions against it in every pull request (`ci.yml` job "Plugin registry check").
 - The Cloudflare Worker `amigo-krake` serves the branch at `https://krake-registry.amigo-labs.dev`, the new default `plugin_registry_url`; the dead old default is rewritten on load.
 - Release builds pin the update public key as the registry key; `/plugins/suggest` uses the configured, verified registry.
 - `krake plugins search` and `krake plugins update [id] [--yes]` work against the paired server, with approval for widened network access.
