@@ -121,7 +121,7 @@ describe("add dialog with a long list", () => {
     // The server refuses more than 1 000 links per lookup.
     api.checkMediaOptions.mockImplementation(async (urls: string[]) => {
       if (urls.length > 1000) throw new Error("400");
-      return urls.some((u) => u.includes("youtube.com"));
+      return urls.some((u) => new URL(u).hostname === "www.youtube.com");
     });
     const links = Array.from({ length: 1500 }, (_, i) => `https://example.com/f/${i}`);
     links.push("https://www.youtube.com/watch?v=aaaaaaaaaaa");
