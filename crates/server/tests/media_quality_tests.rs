@@ -16,6 +16,9 @@ use krake_core::protocol::{
 #[derive(Default)]
 struct Recorder {
     seen: Mutex<Vec<(String, MediaOptions)>>,
+    /// Set by tests that change the global setting in the middle of an add:
+    /// resolving `.../flip` switches it to Best.
+    coordinator: Mutex<Option<Arc<krake_core::coordinator::Coordinator>>>,
 }
 
 fn entry(url: String) -> ResolvedDownload {
@@ -41,6 +44,18 @@ impl UrlResolver for Recorder {
     ) -> Result<Option<ResolvedPackage>, ResolveError> {
         if !url.starts_with("https://example.com/v/") {
             return Ok(None);
+        }
+        if url.ends_with("/fail") {
+            return Err(ResolveError {
+                resolver: "Rec".into(),
+                message: "no format with sound".into(),
+            });
+        }
+        if url.ends_with("/flip") {
+            let coordinator = self.coordinator.lock().unwrap().clone().unwrap();
+            let mut changed = coordinator.config().await;
+            changed.media.quality = MediaQuality::Best;
+            coordinator.update_config(changed).await;
         }
         let n = {
             let mut seen = self.seen.lock().unwrap();
@@ -437,4 +452,88 @@ async fn ac08_an_add_with_an_unknown_quality_is_refused_and_queues_nothing() {
     }
     assert!(server.seen().is_empty());
     assert_eq!(server.queued().await, 0);
+}
+
+#[tokio::test]
+async fn ac07_a_batch_keeps_the_setting_it_was_received_with() {
+    let mut config = Config::default();
+    config.media.quality = MediaQuality::P360;
+    let server = spawn(config).await;
+    *server.recorder.coordinator.lock().unwrap() = Some(server.state.coordinator.clone());
+
+    let resp = server
+        .post(
+            "/downloads/batch",
+            serde_json::json!({ "urls": [
+                "https://example.com/v/flip",
+                "https://example.com/v/after",
+            ]}),
+        )
+        .await;
+    assert_eq!(resp.status(), 201);
+    // The setting changed while the batch was resolved; the batch keeps 360p.
+    assert_eq!(
+        server.seen(),
+        [
+            ("https://example.com/v/flip".into(), P360),
+            ("https://example.com/v/after".into(), P360),
+        ]
+    );
+    // Only a later add uses the new value.
+    server
+        .post(
+            "/downloads",
+            serde_json::json!({ "url": "https://example.com/v/later" }),
+        )
+        .await;
+    assert_eq!(
+        server.seen(),
+        [("https://example.com/v/later".into(), BEST)]
+    );
+}
+
+// ── AC-12, AC-16 ─────────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued() {
+    let server = spawn(Config::default()).await;
+    let resp = server
+        .post(
+            "/downloads/batch",
+            serde_json::json!({
+                "urls": ["https://example.com/v/fail", "https://example.com/v/ok"],
+                "quality": "audio",
+            }),
+        )
+        .await;
+    assert_eq!(resp.status(), 207);
+    let body: serde_json::Value = resp.json().await.unwrap();
+    let errors = body["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 1, "{body}");
+    assert!(
+        errors[0]
+            .as_str()
+            .unwrap()
+            .starts_with("https://example.com/v/fail: "),
+        "{body}"
+    );
+    assert!(
+        errors[0].as_str().unwrap().contains("no format with sound"),
+        "{body}"
+    );
+    assert_eq!(body["ids"].as_array().unwrap().len(), 1, "{body}");
+
+    let rows = server
+        .state
+        .coordinator
+        .storage()
+        .list_downloads()
+        .await
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert!(
+        rows[0].url.starts_with("https://cdn.test/"),
+        "{:?}",
+        rows[0].url
+    );
 }

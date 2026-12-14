@@ -364,7 +364,13 @@ async fn add_batch(
     principal: Option<axum::Extension<crate::auth::Principal>>,
     Json(req): Json<BatchRequest>,
 ) -> Result<(StatusCode, Json<BatchResponse>), (StatusCode, Json<ErrorResponse>)> {
-    let quality = requested_quality(req.quality.as_ref())?;
+    // Without a quality of its own, the whole batch uses the global setting
+    // as it stood when the request arrived, even if it changes while the
+    // links are resolved (youtube-quality AC-07).
+    let quality = match requested_quality(req.quality.as_ref())? {
+        Some(quality) => quality,
+        None => state.coordinator.config().await.media.quality,
+    };
     let mut ids = Vec::new();
     let mut errors = Vec::new();
     let owner = principal_owner(&principal);
@@ -376,7 +382,7 @@ async fn add_batch(
         // The first id of each link, as add_download_with_options answers.
         match state
             .coordinator
-            .add_download_all_with_quality(url, None, None, 0, owner.clone(), quality)
+            .add_download_all_with_quality(url, None, None, 0, owner.clone(), Some(quality))
             .await
         {
             Ok(link_ids) => ids.extend(link_ids.into_iter().next()),
