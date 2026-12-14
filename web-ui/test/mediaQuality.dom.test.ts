@@ -115,6 +115,21 @@ describe("add dialog quality selector", () => {
   });
 });
 
+describe("add dialog without the global setting", () => {
+  it("AC-07 sends no quality when the setting could not be read and nothing was chosen", async () => {
+    api.getConfig.mockRejectedValue(new Error("offline"));
+    api.checkMediaOptions.mockResolvedValue(true);
+    openPanel("https://www.youtube.com/watch?v=aaaaaaaaaaa");
+    await vi.waitFor(() => {
+      flushSync();
+      expect(selector()).not.toBeNull();
+    });
+    submit();
+    await vi.waitFor(() => expect(api.addBatch).toHaveBeenCalled());
+    expect(api.addBatch).toHaveBeenCalledWith(["https://www.youtube.com/watch?v=aaaaaaaaaaa"]);
+  });
+});
+
 describe("quality setting", () => {
   it("AC-02 edits the global quality under Settings > Downloads", () => {
     const config = {

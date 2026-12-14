@@ -34,9 +34,14 @@
   let showQuality = $state(false);
   let quality = $state<MediaQualityName>("best");
   let qualityTouched = false;
+  // Whether `quality` is the global setting or the user's choice; if the
+  // setting could not be read and nothing was chosen, the add names no
+  // quality and the server applies its setting (AC-07).
+  let qualityKnown = false;
   getConfig().then(
     (config) => {
       if (!qualityTouched) quality = mediaQualityOr(config?.media?.quality);
+      qualityKnown = true;
     },
     () => {},
   );
@@ -60,7 +65,8 @@
     }
     loading = true;
     try {
-      const result = await queueAndReport(prepared.list, showQuality ? quality : undefined);
+      const chosen = showQuality && (qualityKnown || qualityTouched) ? quality : undefined;
+      const result = await queueAndReport(prepared.list, chosen);
       if (result.queued + result.alreadyQueued > 0 && result.notSent === 0) closeSidePanel();
     } finally {
       loading = false;
