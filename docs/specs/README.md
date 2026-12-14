@@ -8,7 +8,6 @@ notes for Krake. The workflow is in `AGENTS.md`, "Spec-driven workflow".
 | # | Spec | Status | Depends on |
 | - | ---- | ------ | ---------- |
 | 2 | [desktop-app](desktop-app.md) | todo | — (three PRs: P1 embedded server, P2 tray, P3 updater, release and update choice) |
-| 3 | [youtube-quality](youtube-quality.md) | todo | — |
 
 ## Done
 
@@ -29,6 +28,7 @@ front matter; they are converted when next revised.
 - [rust-1-99-toolchain](rust-1-99-toolchain.md)
 - [self-update](self-update.md)
 - [tauri-workspace-integration](tauri-workspace-integration.md)
+- [youtube-quality](youtube-quality.md)
 
 ## Design notes and reviews
 

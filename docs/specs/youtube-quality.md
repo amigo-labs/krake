@@ -1,5 +1,5 @@
 ---
-status: todo
+status: implemented
 created: 2026-12-14
 size: M
 design: [AGENTS.md "Plugin-System" (Plugin-Interface, Host-API), docs/plugin-api.md (resolve, API versioning), AGENTS.md "REST API" (POST /downloads, POST /downloads/batch, GET/PUT /config), AGENTS.md "Wichtige Design-Entscheidungen" 19]
@@ -62,20 +62,20 @@ spec stays within formats that already carry sound.
 
 ### Setting
 
-- [ ] AC-01 (always): Krake has a global quality setting with the values
+- [x] AC-01 (always): Krake has a global quality setting with the values
   Best, 720p, 480p, 360p and Audio only; its default is Best. A configuration
   file written before this setting existed loads with Best.
-- [ ] AC-02 (event): When the user changes the quality under Settings ▸
+- [x] AC-02 (event): When the user changes the quality under Settings ▸
   Downloads and saves, then `GET /api/v1/config` returns the new value, also
   after a server restart.
-- [ ] AC-03 (error): If `PUT /api/v1/config` carries a quality value that is
+- [x] AC-03 (error): If `PUT /api/v1/config` carries a quality value that is
   not exactly one of the five names (`best`, `720p`, `480p`, `360p`,
   `audio`; lower case, as in AC-08), then the server answers 400 and the stored
   configuration is unchanged.
 
 ### Plugin API
 
-- [ ] AC-04 (always): Every plugin's `resolve` — whether or not it declares
+- [x] AC-04 (always): Every plugin's `resolve` — whether or not it declares
   support (AC-06) — is called with a second argument, the media options of
   this add: `maxResolution` (the shorter edge in pixels
   as in "720p", or `null` for no limit) and `audioOnly` (boolean). Best maps
@@ -84,11 +84,11 @@ spec stays within formats that already carry sound.
   true }`. `docs/plugin-api.md` and `plugins/types/krake.d.ts` document the
   argument. Where no add is involved, `krake plugins test <plugin.ts> [url]`
   passes Best, and a plugin spec file can give the options per test case.
-- [ ] AC-05 (always): A plugin that ignores the second argument, or was
+- [x] AC-05 (always): A plugin that ignores the second argument, or was
   written before it existed, resolves as before: the spec files of every
   bundled plugin except YouTube pass unchanged, and the host API version
   stays 1.
-- [ ] AC-06 (always): A plugin declares support for the media options with
+- [x] AC-06 (always): A plugin declares support for the media options with
   the optional field `mediaOptions: true` in its exported object;
   `GET /api/v1/plugins` reports `media_options` for every loaded plugin
   (false when the field is missing or not `true`). The bundled YouTube plugin declares support. The
@@ -97,7 +97,7 @@ spec stays within formats that already carry sound.
 
 ### Adding
 
-- [ ] AC-07 (event): When a download is added with a quality — through
+- [x] AC-07 (event): When a download is added with a quality — through
   `POST /api/v1/downloads` or `POST /api/v1/downloads/batch` — then every
   resolve call that request triggers (its links and the package entries they
   expand to) gets that quality's media options. When a download is added
@@ -105,7 +105,7 @@ spec stays within formats that already carry sound.
   the CLI, Click'n'Load, RSS, DLC import, desktop deep links), every resolve
   call gets the media options of the global setting as it stood when the
   server received the add.
-- [ ] AC-08 (error): If an add request carries a quality value that is not
+- [x] AC-08 (error): If an add request carries a quality value that is not
   exactly one of the five names (`best`, `720p`, `480p`, `360p`, `audio`;
   lower case — an empty string, other case or a non-string counts as
   invalid), then the server answers 400 and queues none of the request's
@@ -113,10 +113,10 @@ spec stays within formats that already carry sound.
 
 ### YouTube plugin
 
-- [ ] AC-09 (option): Where the media options carry no limit and `audioOnly`
+- [x] AC-09 (option): Where the media options carry no limit and `audioOnly`
   is false, the YouTube plugin picks the highest-resolution format that has
   picture and sound (resolution and ties as defined in AC-10).
-- [ ] AC-10 (option): Where `maxResolution` is set, the YouTube plugin picks
+- [x] AC-10 (option): Where `maxResolution` is set, the YouTube plugin picks
   the highest-resolution format with picture and sound whose resolution does
   not exceed it; if every such format exceeds it, the lowest-resolution one.
   A format's resolution is the number before the `p` in its quality label
@@ -124,17 +124,17 @@ spec stays within formats that already carry sound.
   counts as 360; a format without such a label counts as the smaller of its
   width and height; a format with neither is not considered. Among formats
   of equal resolution the one with the higher bitrate wins.
-- [ ] AC-11 (option): Where `audioOnly` is true, the YouTube plugin picks the
+- [x] AC-11 (option): Where `audioOnly` is true, the YouTube plugin picks the
   audio-only stream among those of MIME type `audio/mp4` and `audio/webm`:
   of the video's original audio track if YouTube marks one (dubbed and
   descriptive tracks are skipped), and among those the highest bitrate; and the file name ends in `.m4a` for
   `audio/mp4` and `.webm` for `audio/webm`.
-- [ ] AC-12 (error): If `audioOnly` is true and the video offers no
+- [x] AC-12 (error): If `audioOnly` is true and the video offers no
   `audio/mp4` or `audio/webm` stream, then the resolve fails with the error
   "YouTube offers no audio-only stream for this video", and nothing is
   queued for that link; the other links of the same add are queued as
   usual.
-- [ ] AC-16 (error): If `audioOnly` is false and the video offers no format
+- [x] AC-16 (error): If `audioOnly` is false and the video offers no format
   with picture and sound, then the resolve fails with the error "YouTube
   offers no format with sound for this video", and nothing is queued for
   that link — no silent video-only file; the other links of the same add are
@@ -142,16 +142,16 @@ spec stays within formats that already carry sound.
 
 ### Web UI
 
-- [ ] AC-13 (state): While the add dialog holds at least one link whose
+- [x] AC-13 (state): While the add dialog holds at least one link whose
   plugin — the enabled plugin the server would resolve it with — supports
   the media options, the
   dialog shows a quality selector preselected with the global setting; while
   it holds none, the selector is not shown.
-- [ ] AC-14 (event): When the user adds links from the dialog with the
+- [x] AC-14 (event): When the user adds links from the dialog with the
   selector shown, then the add request carries the selected quality for all
   links of that add, also those no supporting plugin handles (they ignore
   it).
-- [ ] AC-15 (always): The setting's label and help text, the selector's
+- [x] AC-15 (always): The setting's label and help text, the selector's
   label and the five value names (Best, 720p, 480p, 360p, Audio only) exist
   in English and German. The plugin errors of AC-12 and AC-16 stay English,
   like every plugin error today.
@@ -214,22 +214,32 @@ spec stays within formats that already carry sound.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 | `ac01_quality_defaults_to_best_also_for_an_old_config_file` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-02 | `ac02_a_saved_quality_is_returned_and_survives_a_restart`, web UI: "AC-02 edits the global quality under Settings > Downloads" (web-ui/test/mediaQuality.dom.test.ts); (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-03 | `ac03_an_unknown_quality_in_the_config_is_refused` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | built |        |
-| AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | built |        |
-| AC-06 | `a_plugin_declares_media_option_support`, YouTube: "AC-06: declares support for the media options" (plugin.spec.ts); (crates/plugin-runtime/tests/media_options_tests.rs); `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-07 | `ac07_an_add_with_a_quality_resolves_every_link_with_it`, `ac07_an_add_without_a_quality_uses_the_global_setting_of_that_moment`, `ac07_a_batch_keeps_the_setting_it_was_received_with`, through the real plugin resolver: `ac07_the_plugin_gets_the_quality_of_the_add` (crates/server/tests/media_quality_tests.rs); web UI: "AC-07 sends no quality when the setting could not be read …" (web-ui/test/mediaQuality.dom.test.ts) | built |        |
-| AC-08 | `ac08_an_add_with_an_unknown_quality_is_refused_and_queues_nothing` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-09 | "AC-09: Best picks the highest format with sound" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
-| AC-10 | "AC-10: a limit picks …", "AC-10: when every format is above the limit …", "AC-10: resolution is the quality label's number …", "AC-10: equal resolutions …" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
-| AC-11 | "AC-11: audio only picks the audio stream with the highest bitrate", "AC-11: audio only keeps to the original track" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
-| AC-12 | `ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued` (crates/server/tests/media_quality_tests.rs); "AC-12: audio only without an audio stream fails" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
-| AC-13 | "AC-13 shows the selector, preselected with the global setting, …", "AC-13 shows no selector …", "AC-13 asks in parts of at most 1 000 links …" (web-ui/test/mediaQuality.dom.test.ts); server side in `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-14 | "AC-14 sends the chosen quality for every link of the add", "AC-14 sends no quality while the selector is hidden" (web-ui/test/mediaQuality.dom.test.ts) | built |        |
-| AC-15 | "AC-15 names the setting and the values in German" (web-ui/test/mediaQuality.dom.test.ts); every literal key in both languages: web-ui/test/i18nKeys.test.ts | built |        |
-| AC-16 | `ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued` (crates/server/tests/media_quality_tests.rs); "AC-16: no format with sound fails instead of a silent video" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
+| AC-01 | `ac01_quality_defaults_to_best_also_for_an_old_config_file` (crates/server/tests/media_quality_tests.rs) | verified | e9ab539 |
+| AC-02 | `ac02_a_saved_quality_is_returned_and_survives_a_restart`, web UI: "AC-02 edits the global quality under Settings > Downloads" (web-ui/test/mediaQuality.dom.test.ts); (crates/server/tests/media_quality_tests.rs) | verified | b849b9f |
+| AC-03 | `ac03_an_unknown_quality_in_the_config_is_refused` (crates/server/tests/media_quality_tests.rs) | verified | b849b9f |
+| AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | verified | 05b6fd7 |
+| AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | verified | 05b6fd7 |
+| AC-06 | `a_plugin_declares_media_option_support`, YouTube: "AC-06: declares support for the media options" (plugin.spec.ts); (crates/plugin-runtime/tests/media_options_tests.rs); `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | verified | b849b9f |
+| AC-07 | `ac07_an_add_with_a_quality_resolves_every_link_with_it`, `ac07_an_add_without_a_quality_uses_the_global_setting_of_that_moment`, `ac07_a_batch_keeps_the_setting_it_was_received_with`, through the real plugin resolver: `ac07_the_plugin_gets_the_quality_of_the_add` (crates/server/tests/media_quality_tests.rs); web UI: "AC-07 sends no quality when the setting could not be read …" (web-ui/test/mediaQuality.dom.test.ts) | verified | e9ab539 |
+| AC-08 | `ac08_an_add_with_an_unknown_quality_is_refused_and_queues_nothing` (crates/server/tests/media_quality_tests.rs) | verified | b849b9f |
+| AC-09 | "AC-09: Best picks the highest format with sound" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | verified | 8b8457e |
+| AC-10 | "AC-10: a limit picks …", "AC-10: when every format is above the limit …", "AC-10: resolution is the quality label's number …", "AC-10: equal resolutions …" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | verified | 8b8457e |
+| AC-11 | "AC-11: audio only picks the audio stream with the highest bitrate", "AC-11: audio only keeps to the original track" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | verified | 8b8457e |
+| AC-12 | `ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued` (crates/server/tests/media_quality_tests.rs); "AC-12: audio only without an audio stream fails" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | verified | 8b8457e |
+| AC-13 | "AC-13 shows the selector, preselected with the global setting, …", "AC-13 shows no selector …", "AC-13 asks in parts of at most 1 000 links …" (web-ui/test/mediaQuality.dom.test.ts); server side in `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | verified | 15d3dc8 |
+| AC-14 | "AC-14 sends the chosen quality for every link of the add", "AC-14 sends no quality while the selector is hidden" (web-ui/test/mediaQuality.dom.test.ts) | verified | 15d3dc8 |
+| AC-15 | "AC-15 names the setting and the values in German" (web-ui/test/mediaQuality.dom.test.ts); every literal key in both languages: web-ui/test/i18nKeys.test.ts | verified | 15d3dc8 |
+| AC-16 | `ac12_ac16_a_failing_link_queues_nothing_and_the_others_are_queued` (crates/server/tests/media_quality_tests.rs); "AC-16: no format with sound fails instead of a silent video" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | verified | 8b8457e |
+
+## Summary
+
+> Completed: 2026-12-14
+
+- A global quality setting `[media] quality` (Best, 720p, 480p, 360p, Audio only; default Best) under Settings ▸ Downloads, validated on `PUT /api/v1/config`.
+- Plugins get the media options `{ maxResolution, audioOnly }` as the second argument of `resolve` within host API 1; `mediaOptions: true` declares support, reported as `media_options` by `GET /api/v1/plugins` and `POST /api/v1/plugins/suggest`.
+- `POST /api/v1/downloads` and `/downloads/batch` take an optional `quality`; adds without one use the global setting as it stood when the request arrived.
+- The YouTube plugin (1.2.0) picks the best format with sound within the limit, or the original audio track, and fails instead of falling back to a silent video.
+- The add dialog shows a quality selector, preselected with the global setting, while a link's plugin supports the options.
 
 ## Decisions
 
@@ -288,5 +298,8 @@ spec stays within formats that already carry sound.
   with an echo plugin, so a break between server and plugin shows (AC-07).
 - 2026-12-14 (build, verification round 2): Direct downloads without a
   server (`krake <URL>`, `krake get`) resolve with Best: they have no
-  server and no global setting. "The CLI" in AC-07 means `krake add`, which
-  queues on the server.
+  server and no global setting. "The CLI" in AC-07 means `krake add`: on a
+  paired server it goes through the REST add (global setting); without a
+  paired server it queues into a local coordinator that has no plugin
+  resolvers, so no resolve and no media options are involved (as before this
+  spec).
