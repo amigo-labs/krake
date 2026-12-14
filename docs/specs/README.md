@@ -8,6 +8,7 @@ notes for Krake. The workflow is in `AGENTS.md`, "Spec-driven workflow".
 | # | Spec | Status | Depends on |
 | - | ---- | ------ | ---------- |
 | 2 | [desktop-app](desktop-app.md) | todo | — (three PRs: P1 embedded server, P2 tray, P3 updater, release and update choice) |
+| 3 | [youtube-quality](youtube-quality.md) | todo | — |
 
 ## Done
 
@@ -46,3 +47,4 @@ Gaps not yet written as specs.
 | --- | ---- |
 | Primitives of `packages/ui` on the shared component classes (`am-*`) | After amigo-theme: buttons, fields, toggles, chips, dialogs take the markup and classes of the shared theme's `components.css`. |
 | YouTube extractor runs player JavaScript in a native QuickJS inside the daemon | `crates/extractors/src/youtube/n_challenge.rs`. The script comes from YouTube, not from a reviewed plugin. Candidate: run it through the Wasm executor once plugin-wasm-sandbox is done. |
+| YouTube above 720p (`youtube-merge`) | After youtube-quality: download separate video and audio streams and merge them with an external ffmpeg (user's choice), adding 1080p, 1440p, 2160p. Needs ffmpeg in the Docker image and a way to find or bundle it for the desktop app. |
