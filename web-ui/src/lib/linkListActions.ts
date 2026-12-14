@@ -4,6 +4,7 @@
 
 import { get } from "svelte/store";
 import { addBatch } from "./api";
+import type { MediaQualityName } from "./mediaQuality";
 import { downloads, usenetDownloads } from "./stores";
 import { addToast } from "./toast";
 import { locale, tr, type TParams } from "./i18n";
@@ -38,9 +39,11 @@ export function listProblem(kind: "too_large" | "no_links", name?: string): stri
   return problemMessage(kind, name, translator());
 }
 
-/** Queue a parsed list and report it in one toast. */
-export async function queueAndReport(list: LinkList): Promise<ImportResult> {
-  const result = await queueLinkList(list, activeDownloads(), addBatch);
+/** Queue a parsed list and report it in one toast. `quality` overrides the
+ *  global quality setting for these links (spec youtube-quality, AC-14). */
+export async function queueAndReport(list: LinkList, quality?: MediaQualityName): Promise<ImportResult> {
+  const send = quality === undefined ? addBatch : (urls: string[]) => addBatch(urls, quality);
+  const result = await queueLinkList(list, activeDownloads(), send);
   const toast = resultToast(result, translator());
   addToast(toast.type, toast.title, toast.message, {
     multiline: toast.multiline,

@@ -908,6 +908,7 @@ mod tests {
             api_version: 1,
             permissions: Default::default(),
             failing: false,
+            media_options: false,
         }];
 
         let updates = check_plugin_updates(&index, &installed);
@@ -950,6 +951,7 @@ mod tests {
             api_version: 1,
             permissions: Default::default(),
             failing: false,
+            media_options: false,
         }];
 
         let updates = check_plugin_updates(&index, &installed);
@@ -1296,6 +1298,7 @@ mod tests {
                 domains: Some(vec!["a.com".into()]),
             },
             failing: false,
+            media_options: false,
         }];
         let updates = check_plugin_updates(&index, &installed);
         assert_eq!(updates.len(), 1, "incompatible plugin must not be offered");
@@ -1346,6 +1349,7 @@ mod tests {
             api_version: 1,
             permissions: Default::default(),
             failing: false,
+            media_options: false,
         }
     }
 

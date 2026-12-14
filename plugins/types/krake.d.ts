@@ -24,8 +24,10 @@ interface KrakePlugin {
     // ── Required functions ──
 
     /** Resolve a URL into a download package. Always returns a package
-     *  with a name and one or more downloads — like JDownloader packages. */
-    resolve(url: string): DownloadPackage;
+     *  with a name and one or more downloads — like JDownloader packages.
+     *  `options` carries the media options of this add (the quality the user
+     *  chose); every plugin gets it, plugins that offer no choice ignore it. */
+    resolve(url: string, options?: MediaOptions): DownloadPackage;
 
     // ── Optional properties ──
 
@@ -41,6 +43,10 @@ interface KrakePlugin {
     /** Capabilities the plugin requests. Shown to the user before install;
      *  an update that widens them is never applied automatically. */
     permissions?: PluginPermissions;
+    /** `true` when `resolve` honours its `options` argument (a video site
+     *  with several qualities). The add dialog then offers a quality choice
+     *  for this plugin's links. Anything but `true` means no support. */
+    mediaOptions?: boolean;
 
     // ── Optional functions ──
 
@@ -69,6 +75,17 @@ interface PluginPermissions {
 }
 
 // ─── Data Types ─────────────────────────────────────────────────────
+
+/** The media options of one add: the quality the user chose, globally in
+ *  Settings or for this add. `{ maxResolution: null, audioOnly: false }` is
+ *  "Best". */
+interface MediaOptions {
+    /** Highest resolution wanted, as the shorter edge in pixels ("720p" is
+     *  720); `null` for no limit. */
+    maxResolution: number | null;
+    /** Only the audio track is wanted. */
+    audioOnly: boolean;
+}
 
 /** A download package — groups related downloads together (like JDownloader packages). */
 interface DownloadPackage {

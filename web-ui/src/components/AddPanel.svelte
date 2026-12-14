@@ -7,6 +7,11 @@
   import { chooseTextFile, listProblem, queueAndReport, translator } from "../lib/linkListActions";
   import Icon from "@amigo-labs/krake-ui/components/Icon.svelte";
   import PluginSuggestions from "./PluginSuggestions.svelte";
+  import QualitySelect from "./QualitySelect.svelte";
+  import { onDestroy } from "svelte";
+  import { checkMediaOptions, getConfig } from "../lib/api";
+  import { createSuggestionLookup } from "../lib/pluginSuggest";
+  import { anySupportsMediaOptions, mediaQualityOr, type MediaQualityName } from "../lib/mediaQuality";
 
   let urlInput = $state("");
   let loading = $state(false);
@@ -23,6 +28,34 @@
   let invalidCount = $derived(parsed.notRecognized + fileSkipped);
   let canSubmit = $derived(validLinks.length > 0 && !loading);
 
+  // Quality selector (spec youtube-quality, AC-13, AC-14): shown while a
+  // link's plugin honours the media options, preselected with the global
+  // setting; the add then carries the choice for all its links.
+  let showQuality = $state(false);
+  let quality = $state<MediaQualityName>("best");
+  let qualityTouched = false;
+  // Whether `quality` is the global setting or the user's choice; if the
+  // setting could not be read and nothing was chosen, the add names no
+  // quality and the server applies its setting (AC-07).
+  let qualityKnown = false;
+  getConfig().then(
+    (config) => {
+      if (!qualityTouched) quality = mediaQualityOr(config?.media?.quality);
+      qualityKnown = true;
+    },
+    () => {},
+  );
+  const mediaLookup = createSuggestionLookup<boolean>({
+    fetch: (urls) => anySupportsMediaOptions(urls, checkMediaOptions),
+    onResult: (supported) => (showQuality = supported),
+    empty: false,
+  });
+  let linksKey = $derived(validLinks.join("\n"));
+  $effect(() => {
+    mediaLookup.update(linksKey ? linksKey.split("\n") : []);
+  });
+  onDestroy(() => mediaLookup.dispose());
+
   async function handleSubmit() {
     if (validLinks.length === 0) return;
     const prepared = prepareLinkList(urlInput);
@@ -32,7 +65,8 @@
     }
     loading = true;
     try {
-      const result = await queueAndReport(prepared.list);
+      const chosen = showQuality && (qualityKnown || qualityTouched) ? quality : undefined;
+      const result = await queueAndReport(prepared.list, chosen);
       if (result.queued + result.alreadyQueued > 0 && result.notSent === 0) closeSidePanel();
     } finally {
       loading = false;
@@ -148,6 +182,17 @@
       </p>
     {/if}
 
+    {#if showQuality}
+      <label class="quality-row">
+        <span class="quality-label">{tr($locale, "add.quality")}</span>
+        <QualitySelect
+          name="quality"
+          label={tr($locale, "add.quality")}
+          bind:value={() => quality, (v) => { quality = v; qualityTouched = true; }}
+        />
+      </label>
+    {/if}
+
     <PluginSuggestions links={validLinks} />
 
     <button
@@ -177,5 +222,18 @@
 <style>
   .list-problem {
     color: var(--danger-ink);
+  }
+
+  .quality-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .quality-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-primary);
   }
 </style>

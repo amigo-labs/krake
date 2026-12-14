@@ -29,12 +29,15 @@ export interface SuggestionLookup {
  * (AC-14). A failed request reports nothing (AC-13); a field without links
  * reports an empty list at once.
  */
-export function createSuggestionLookup(opts: {
-  fetch: (urls: string[]) => Promise<LinkSuggestion[]>;
-  onResult: (suggestions: LinkSuggestion[]) => void;
+export function createSuggestionLookup<T = LinkSuggestion[]>(opts: {
+  fetch: (urls: string[]) => Promise<T>;
+  onResult: (answer: T) => void;
   delayMs?: number;
+  /** What a field without links (or a failed lookup) reports; `[]` by default. */
+  empty?: T;
 }): SuggestionLookup {
   const delay = opts.delayMs ?? SUGGEST_DELAY_MS;
+  const empty = (opts.empty ?? []) as T;
   let links: string[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   // Bumped on every change: an answer carrying an older number is dropped.
@@ -50,7 +53,7 @@ export function createSuggestionLookup(opts: {
     cancel();
     const mine = ++generation;
     if (links.length === 0) {
-      opts.onResult([]);
+      opts.onResult(empty);
       return;
     }
     opts.fetch(links).then(
@@ -60,7 +63,7 @@ export function createSuggestionLookup(opts: {
       () => {
         // No error for a failed lookup: adding links never depends on it.
         // Cards of links that left the field go, though (AC-14).
-        if (mine === generation && !refresh) opts.onResult([]);
+        if (mine === generation && !refresh) opts.onResult(empty);
       },
     );
   }

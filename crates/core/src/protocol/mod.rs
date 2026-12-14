@@ -108,6 +108,18 @@ pub struct ResolveError {
     pub message: String,
 }
 
+/// The media options of one add: what a resolver that offers several
+/// qualities should pick (docs/specs/youtube-quality.md). The default is
+/// "Best": no resolution limit, picture and sound.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MediaOptions {
+    /// Highest resolution wanted, as the shorter edge in pixels ("720p" is
+    /// 720); `None` for no limit.
+    pub max_resolution: Option<u32>,
+    /// Only the audio track.
+    pub audio_only: bool,
+}
+
 /// Trait for URL resolution — plugins, extractors, or custom resolvers.
 ///
 /// Defined in core to avoid circular dependencies. Implemented in the server
@@ -118,6 +130,17 @@ pub trait UrlResolver: Send + Sync {
     /// next one is asked, then the URL is fetched as it is), `Err` when it
     /// claims the URL and could not resolve it.
     async fn resolve(&self, url: &str) -> Result<Option<ResolvedPackage>, ResolveError>;
+
+    /// [`resolve`](Self::resolve) with the media options of the add. A
+    /// resolver that offers no quality choice keeps the default, which
+    /// ignores them.
+    async fn resolve_with(
+        &self,
+        url: &str,
+        _options: &MediaOptions,
+    ) -> Result<Option<ResolvedPackage>, ResolveError> {
+        self.resolve(url).await
+    }
 
     /// The resolver (plugin id) that would handle `url`, without resolving it.
     async fn claimant(&self, _url: &str) -> Option<String> {

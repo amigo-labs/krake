@@ -73,6 +73,9 @@ pub enum Request {
     Resolve {
         handle: Handle,
         url: String,
+        /// The add's media options (youtube-quality AC-04).
+        #[serde(default)]
+        options: crate::types::MediaOptions,
         timeout_ms: u64,
     },
     PostProcess {

@@ -202,9 +202,11 @@ impl Host {
             Request::Resolve {
                 handle,
                 url,
+                options,
                 timeout_ms,
             } => self.call(id, handle, |context| {
-                let json = context.call_resolve(&url, Duration::from_millis(timeout_ms))?;
+                let json =
+                    context.call_resolve_with(&url, &options, Duration::from_millis(timeout_ms))?;
                 Ok(Payload::Json { json: Some(json) })
             }),
             Request::PostProcess {
@@ -481,6 +483,12 @@ fn read_manifest(
         })
         .unwrap_or_default();
 
+    // Support for the media options is declared with `mediaOptions: true`;
+    // anything else (missing, truthy non-booleans) is no declaration.
+    let media_options = context
+        .get_export_json("mediaOptions")?
+        .is_some_and(|json| json.trim() == "true");
+
     Ok(PluginMeta {
         id,
         name,
@@ -494,6 +502,7 @@ fn read_manifest(
         api_version,
         permissions,
         failing: false,
+        media_options,
     })
 }
 
