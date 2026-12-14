@@ -12,6 +12,7 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use krake_core::captcha::CaptchaManager;
+use krake_core::config::MediaQuality;
 use krake_core::coordinator::Coordinator;
 use krake_core::queue::QueueStatus;
 use krake_plugin_runtime::loader::PluginLoader;
@@ -123,11 +124,40 @@ pub fn router(state: AppState) -> Router {
 struct AddDownloadRequest {
     url: String,
     filename: Option<String>,
+    /// Quality of this add (youtube-quality AC-07); checked by
+    /// [`requested_quality`], so a bad value answers 400.
+    #[serde(default)]
+    quality: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
 struct BatchRequest {
     urls: Vec<String>,
+    #[serde(default)]
+    quality: Option<serde_json::Value>,
+}
+
+/// The quality an add request names: `None` when it names none (field
+/// missing or `null`), so the global setting applies; an error for anything
+/// but one of the exact names (youtube-quality AC-08).
+fn requested_quality(
+    value: Option<&serde_json::Value>,
+) -> Result<Option<MediaQuality>, (StatusCode, Json<ErrorResponse>)> {
+    match value {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(name)) if MediaQuality::from_name(name).is_some() => {
+            Ok(MediaQuality::from_name(name))
+        }
+        Some(other) => Err((
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: format!(
+                    "unknown quality {other}: use one of {}",
+                    MediaQuality::ALL.map(MediaQuality::name).join(", ")
+                ),
+            }),
+        )),
+    }
 }
 
 #[derive(Deserialize)]
@@ -219,6 +249,8 @@ struct PluginResponse {
     permissions: krake_plugin_runtime::types::PluginPermissions,
     /// The plugin host crashed during this plugin's last call.
     failing: bool,
+    /// The plugin honours the media options (`mediaOptions: true`).
+    media_options: bool,
 }
 
 impl From<krake_plugin_runtime::types::PluginMeta> for PluginResponse {
@@ -232,6 +264,7 @@ impl From<krake_plugin_runtime::types::PluginMeta> for PluginResponse {
             api_version: p.api_version,
             permissions: p.permissions,
             failing: p.failing,
+            media_options: p.media_options,
         }
     }
 }
@@ -300,13 +333,14 @@ async fn add_download(
     principal: Option<axum::Extension<crate::auth::Principal>>,
     Json(req): Json<AddDownloadRequest>,
 ) -> Result<(StatusCode, Json<AddResponse>), (StatusCode, Json<ErrorResponse>)> {
+    let quality = requested_quality(req.quality.as_ref())?;
     if let Err(error) = guard_download_url(&req.url).await {
         return Err((StatusCode::BAD_REQUEST, Json(ErrorResponse { error })));
     }
     let owner = principal_owner(&principal);
     match state
         .coordinator
-        .add_download_all(&req.url, req.filename, None, 0, owner)
+        .add_download_all_with_quality(&req.url, req.filename, None, 0, owner, quality)
         .await
     {
         Ok(ids) => Ok((
@@ -329,7 +363,8 @@ async fn add_batch(
     State(state): State<AppState>,
     principal: Option<axum::Extension<crate::auth::Principal>>,
     Json(req): Json<BatchRequest>,
-) -> (StatusCode, Json<BatchResponse>) {
+) -> Result<(StatusCode, Json<BatchResponse>), (StatusCode, Json<ErrorResponse>)> {
+    let quality = requested_quality(req.quality.as_ref())?;
     let mut ids = Vec::new();
     let mut errors = Vec::new();
     let owner = principal_owner(&principal);
@@ -338,12 +373,13 @@ async fn add_batch(
             errors.push(format!("{url}: {e}"));
             continue;
         }
+        // The first id of each link, as add_download_with_options answers.
         match state
             .coordinator
-            .add_download_with_options(url, None, None, 0, owner.clone())
+            .add_download_all_with_quality(url, None, None, 0, owner.clone(), quality)
             .await
         {
-            Ok(id) => ids.push(id),
+            Ok(link_ids) => ids.extend(link_ids.into_iter().next()),
             Err(e) => errors.push(format!("{url}: {e}")),
         }
     }
@@ -352,7 +388,7 @@ async fn add_batch(
     } else {
         StatusCode::CREATED
     };
-    (status, Json(BatchResponse { ids, errors }))
+    Ok((status, Json(BatchResponse { ids, errors })))
 }
 
 async fn list_downloads(State(state): State<AppState>) -> Json<Vec<DownloadResponse>> {
@@ -621,6 +657,10 @@ struct SuggestPluginResponse {
 #[derive(Serialize)]
 struct SuggestLinksResponse {
     suggestions: Vec<krake_plugin_runtime::registry::LinkSuggestion>,
+    /// At least one link's plugin — the one the server would resolve it
+    /// with — honours the media options, so the add dialog offers a quality
+    /// choice (youtube-quality AC-13).
+    media_options: bool,
 }
 
 /// Most links one list request may carry (plugin-suggest-on-add AC-08).
@@ -642,7 +682,23 @@ async fn suggest_plugin(
                 &installed,
                 &urls,
             );
-            Json(SuggestLinksResponse { suggestions }).into_response()
+            let mut media_options = false;
+            for url in &urls {
+                if state
+                    .plugins
+                    .match_url(url)
+                    .await
+                    .is_some_and(|plugin| plugin.media_options)
+                {
+                    media_options = true;
+                    break;
+                }
+            }
+            Json(SuggestLinksResponse {
+                suggestions,
+                media_options,
+            })
+            .into_response()
         }
         (None, Some(Some(_))) => {
             bad_request(format!("at most {MAX_SUGGEST_LINKS} links per request"))
@@ -1174,8 +1230,18 @@ fn check_auth_mode(
 
 async fn put_config(
     State(state): State<AppState>,
-    Json(mut new_config): Json<krake_core::config::Config>,
+    body: Result<Json<krake_core::config::Config>, axum::extract::rejection::JsonRejection>,
 ) -> Result<Json<krake_core::config::Config>, (StatusCode, Json<ErrorResponse>)> {
+    // A configuration that does not parse (e.g. an unknown quality,
+    // youtube-quality AC-03) is a bad request, not just unprocessable.
+    let Json(mut new_config) = body.map_err(|e| {
+        (
+            StatusCode::BAD_REQUEST,
+            Json(ErrorResponse {
+                error: e.body_text(),
+            }),
+        )
+    })?;
     // One change at a time, each checked against the config it replaces.
     let _change = state.config_lock.lock().await;
     // Restore secrets the UI never saw so a "save settings" round-trip from

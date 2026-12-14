@@ -214,14 +214,14 @@ spec stays within formats that already carry sound.
 
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
-| AC-01 |      | open   |        |
-| AC-02 |      | open   |        |
-| AC-03 |      | open   |        |
+| AC-01 | `ac01_quality_defaults_to_best_also_for_an_old_config_file` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-02 | `ac02_a_saved_quality_is_returned_and_survives_a_restart` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-03 | `ac03_an_unknown_quality_in_the_config_is_refused` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | built |        |
 | AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | built |        |
-| AC-06 |      | open   |        |
-| AC-07 |      | open   |        |
-| AC-08 |      | open   |        |
+| AC-06 | `a_plugin_declares_media_option_support` (crates/plugin-runtime/tests/media_options_tests.rs); `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-07 | `ac07_an_add_with_a_quality_resolves_every_link_with_it`, `ac07_an_add_without_a_quality_uses_the_global_setting_of_that_moment` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-08 | `ac08_an_add_with_an_unknown_quality_is_refused_and_queues_nothing` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-09 |      | open   |        |
 | AC-10 |      | open   |        |
 | AC-11 |      | open   |        |
@@ -248,3 +248,12 @@ spec stays within formats that already carry sound.
   is below it, the nearest one above it is.
 - 2026-12-14: No silent video-only fallback any more (AC-16). Reason: the
   user's choice; a file without sound is noticed only after the download.
+- 2026-12-14 (build): An invalid `PUT /api/v1/config` body now answers 400
+  instead of axum's 422 for every parse failure, not only the quality: one
+  rejection path is simpler than special-casing one field, and 400 is what
+  the other config checks answer.
+- 2026-12-14 (build): The add dialog learns whether a link's plugin supports
+  the options from a new `media_options` flag in the answer of
+  `POST /api/v1/plugins/suggest` (list form), which the dialog already calls
+  for the same links; the server answers with the plugin it would resolve
+  each link with.

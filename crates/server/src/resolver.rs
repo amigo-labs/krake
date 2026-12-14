@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use krake_core::protocol::{
-    Protocol, ResolveError, ResolvedDownload, ResolvedPackage, UrlResolver, transfer_headers,
+    MediaOptions, Protocol, ResolveError, ResolvedDownload, ResolvedPackage, UrlResolver,
+    transfer_headers,
 };
 use krake_plugin_runtime::loader::PluginLoader;
 use krake_plugin_runtime::types::{DownloadInfo, DownloadProtocol, PluginType};
@@ -22,13 +23,29 @@ impl PluginUrlResolver {
 #[async_trait::async_trait]
 impl UrlResolver for PluginUrlResolver {
     async fn resolve(&self, url: &str) -> Result<Option<ResolvedPackage>, ResolveError> {
+        self.resolve_with(url, &MediaOptions::default()).await
+    }
+
+    async fn resolve_with(
+        &self,
+        url: &str,
+        options: &MediaOptions,
+    ) -> Result<Option<ResolvedPackage>, ResolveError> {
         let Some(plugin_meta) = self.loader.match_url(url).await else {
             return Ok(None);
         };
 
         tracing::debug!("Plugin '{}' matched URL: {url}", plugin_meta.name);
 
-        let package = match self.loader.resolve(&plugin_meta.id, url).await {
+        let options = krake_plugin_runtime::types::MediaOptions {
+            max_resolution: options.max_resolution,
+            audio_only: options.audio_only,
+        };
+        let package = match self
+            .loader
+            .resolve_with(&plugin_meta.id, url, &options)
+            .await
+        {
             Ok(pkg) => pkg,
             // A generic plugin only improves on fetching the URL as it is,
             // so that is still tried when it fails.
