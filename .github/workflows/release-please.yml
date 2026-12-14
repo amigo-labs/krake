@@ -38,6 +38,18 @@ jobs:
           # with the default GITHUB_TOKEN do not trigger further workflows.
           token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
 
+      # release-please names the release after its tag ("v0.1.22"); the
+      # release build renames it to "Krake X.Y.Z" only when its last job
+      # uploads the assets, after the Docker image (some 25 minutes). Name it
+      # at once, so the release never shows the tag as its title.
+      - name: Name the release "Krake X.Y.Z"
+        if: ${{ steps.release.outputs.release_created }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: gh release edit "$TAG" --repo "${{ github.repository }}" --title "Krake $VERSION"
+
   auto-merge:
     name: Auto-merge release PR
     needs: release-please
