@@ -1,5 +1,6 @@
 // REST + WebSocket client for the Krake API
 import type { LinkSuggestion } from "./pluginSuggest";
+import type { MediaQualityName } from "./mediaQuality";
 import type { Download } from "./stores";
 import { authRequired, setupRequired, wsConnected } from "./stores";
 
@@ -49,8 +50,14 @@ export const getStatus = () => api<{ status: string; version: string }>("GET", "
 export const getStats = () => api<{ active_downloads: number; speed_bytes_per_sec: number; queued: number; completed: number }>("GET", "/stats");
 export const getDownloads = () => api<Download[]>("GET", "/downloads");
 export const addDownload = (url: string, filename?: string) => api<{ id: string }>("POST", "/downloads", { url, filename });
-export const addBatch = (urls: string[]) =>
-  api<{ ids: string[]; errors?: string[] }>("POST", "/downloads/batch", { urls });
+/** Queue links; `quality` overrides the global quality setting for them
+ *  (spec youtube-quality, AC-14). */
+export const addBatch = (urls: string[], quality?: MediaQualityName) =>
+  api<{ ids: string[]; errors?: string[] }>(
+    "POST",
+    "/downloads/batch",
+    quality === undefined ? { urls } : { urls, quality },
+  );
 export const pauseDownload = (id: string) => api<void>("PATCH", `/downloads/${id}`, { action: "pause" });
 export const resumeDownload = (id: string) => api<void>("PATCH", `/downloads/${id}`, { action: "resume" });
 export const retryDownload = (id: string) => api<void>("PATCH", `/downloads/${id}`, { action: "retry" });
@@ -75,6 +82,12 @@ export const getPlugins = () => api<Plugin[]>("GET", "/plugins");
 /** Plugins that handle `urls` better than the installed ones (plugin-suggest-on-add). */
 export const suggestPlugins = (urls: string[]) =>
   api<{ suggestions: LinkSuggestion[] }>("POST", "/plugins/suggest", { urls }).then((r) => r.suggestions);
+/** Whether a plugin that honours the media options would resolve any of
+ *  `urls` (spec youtube-quality, AC-13). */
+export const checkMediaOptions = (urls: string[]) =>
+  api<{ media_options?: boolean }>("POST", "/plugins/suggest", { urls }).then(
+    (r) => r.media_options === true,
+  );
 export const setPluginEnabled = (id: string, enabled: boolean) =>
   api<void>("PATCH", `/plugins/${encodeURIComponent(id)}`, { enabled });
 export interface MarketplaceEntry {
@@ -363,6 +376,8 @@ export const setNzbWatchDir = (path: string) => api<{ path: string }>("POST", "/
 // ========================================
 
 export interface AppConfig {
+  /** Quality for video plugins; missing on servers before youtube-quality. */
+  media?: { quality: MediaQualityName };
   download_dir: string;
   temp_dir: string;
   max_concurrent_downloads: number;

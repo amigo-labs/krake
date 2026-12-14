@@ -215,7 +215,7 @@ spec stays within formats that already carry sound.
 | AC    | Test | Status | Commit |
 | ----- | ---- | ------ | ------ |
 | AC-01 | `ac01_quality_defaults_to_best_also_for_an_old_config_file` (crates/server/tests/media_quality_tests.rs) | built |        |
-| AC-02 | `ac02_a_saved_quality_is_returned_and_survives_a_restart` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-02 | `ac02_a_saved_quality_is_returned_and_survives_a_restart`, web UI: "AC-02 edits the global quality under Settings > Downloads" (web-ui/test/mediaQuality.dom.test.ts); (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-03 | `ac03_an_unknown_quality_in_the_config_is_refused` (crates/server/tests/media_quality_tests.rs) | built |        |
 | AC-04 | `resolve_gets_the_media_options_as_second_argument` (crates/plugin-runtime/tests/media_options_tests.rs) | built |        |
 | AC-05 | `a_plugin_that_ignores_the_options_resolves_as_before` (crates/plugin-runtime/tests/media_options_tests.rs); every bundled plugin spec through `crates/plugin-runtime/tests/spec_runner.rs` | built |        |
@@ -226,9 +226,9 @@ spec stays within formats that already carry sound.
 | AC-10 | "AC-10: a limit picks …", "AC-10: when every format is above the limit …", "AC-10: resolution is the quality label's number …", "AC-10: equal resolutions …" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 | AC-11 | "AC-11: audio only picks the audio stream with the highest bitrate", "AC-11: audio only keeps to the original track" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 | AC-12 | "AC-12: audio only without an audio stream fails" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
-| AC-13 |      | open   |        |
-| AC-14 |      | open   |        |
-| AC-15 |      | open   |        |
+| AC-13 | "AC-13 shows the selector, preselected with the global setting, …", "AC-13 shows no selector …" (web-ui/test/mediaQuality.dom.test.ts); server side in `ac06_the_plugin_list_reports_media_option_support` (crates/server/tests/media_quality_tests.rs) | built |        |
+| AC-14 | "AC-14 sends the chosen quality for every link of the add", "AC-14 sends no quality while the selector is hidden" (web-ui/test/mediaQuality.dom.test.ts) | built |        |
+| AC-15 | "AC-15 names the setting and the values in German" (web-ui/test/mediaQuality.dom.test.ts); every literal key in both languages: web-ui/test/i18nKeys.test.ts | built |        |
 | AC-16 | "AC-16: no format with sound fails instead of a silent video" (plugins/extractors/youtube/plugin.spec.ts, run by `test_youtube_plugin_spec_passes` in crates/plugin-runtime/tests/spec_runner.rs) | built |        |
 
 ## Decisions
@@ -263,3 +263,11 @@ spec stays within formats that already carry sound.
   the only marker the player answer carries.
 - 2026-12-14 (build): The YouTube plugin's version goes to 1.2.0 (new
   behaviour, new export), so installed copies update through the registry.
+- 2026-12-14 (build): The add dialog asks the server with a lookup of its
+  own (same debounce as the plugin suggestions) instead of sharing the
+  suggestion cards' request, so the cards' component stays unchanged; the
+  quality select uses `value` + `onchange` rather than `bind:value`, which
+  happy-dom cannot drive (it has no `:checked` for options).
+- 2026-12-14 (build): Not checked against the real YouTube: this build
+  environment gets 403 from YouTube. The selection is proven on recorded
+  player answers (AC-09 to AC-12, AC-16).
