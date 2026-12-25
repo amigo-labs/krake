@@ -235,7 +235,7 @@
                   {tr($locale, "plugins.unscoped")}
                 </p>
               {/if}
-              {@const update = updatesById.get(plugin.id)}
+              {const update = $derived(updatesById.get(plugin.id))}
               {#if update}
                 {#if reviewId === plugin.id}
                   <div class="mt-3" role="group" aria-label={tr($locale, "plugins.domains")}>

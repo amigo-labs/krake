@@ -42,8 +42,7 @@
   {#each chunkStates as cp, i}
     <div class="cell" title="Chunk {i + 1}: {cp}%">
       <div
-        class="fill"
-        class:chunk-pulse={active && cp > 0 && cp < 100}
+        class={["fill", { "chunk-pulse": active && cp > 0 && cp < 100 }]}
         style:opacity={cp > 0 ? 0.35 + (cp / 100) * 0.65 : 0.08}
         style:width="{cp}%"
       ></div>

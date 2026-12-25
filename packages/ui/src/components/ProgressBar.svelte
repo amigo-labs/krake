@@ -37,9 +37,7 @@
   aria-valuetext={indeterminate ? undefined : (valueText ?? `${Math.round(pct)}%`)}
 >
   <div
-    class="fill"
-    class:active
-    class:indeterminate
+    class={["fill", { active, indeterminate }]}
     style:width={indeterminate ? undefined : `${pct}%`}
   ></div>
 </div>

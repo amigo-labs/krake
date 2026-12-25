@@ -363,12 +363,12 @@
   </div>
 {:else if bootState === "setup"}
   {#await loadSetup() then mod}
-    {@const Setup = mod.default}
+    {const Setup = $derived(mod.default)}
     <Setup />
   {/await}
 {:else if bootState === "login"}
   {#await loadLogin() then mod}
-    {@const Login = mod.default}
+    {const Login = $derived(mod.default)}
     <Login />
   {/await}
 {:else}
@@ -420,8 +420,7 @@
       {#each mainNavItems as item, i}
         <button
           onclick={() => navigate(item.id)}
-          class="nav-link w-full"
-          class:active={$currentPage === item.id}
+          class={["nav-link w-full", { active: $currentPage === item.id }]}
           aria-current={$currentPage === item.id ? "page" : undefined}
           title={$sidebarCollapsed ? tr($locale, `nav.${item.id}`) : undefined}
         >
@@ -440,8 +439,7 @@
       {#each mgmtNavItems as item, i}
         <button
           onclick={() => navigate(item.id)}
-          class="nav-link w-full"
-          class:active={$currentPage === item.id}
+          class={["nav-link w-full", { active: $currentPage === item.id }]}
           aria-current={$currentPage === item.id ? "page" : undefined}
           title={$sidebarCollapsed ? tr($locale, `nav.${item.id}`) : undefined}
         >
@@ -667,7 +665,7 @@
             <svelte:boundary onerror={(e) => console.error("Page error:", e)}>
               {#if pageLoaders[$currentPage]}
                 {#await pageLoaders[$currentPage]() then mod}
-                  {@const Page = mod.default}
+                  {const Page = $derived(mod.default)}
                   <Page />
                 {/await}
               {/if}

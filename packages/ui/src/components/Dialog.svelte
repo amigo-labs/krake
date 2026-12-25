@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import type { Snippet } from "svelte";
   import { fade, scale, fly } from "svelte/transition";
   import { focusTrap, lockScroll } from "../actions/focusTrap.js";
@@ -85,7 +86,7 @@
     aria-modal="true"
     aria-labelledby={titleId}
     aria-describedby={description ? descId : undefined}
-    use:focusTrap={{ active: isTop }}
+    {@attach fromAction(focusTrap, () => ({ active: isTop }))}
     transition:motion.fn={motion.params}
   >
     <div class="head">

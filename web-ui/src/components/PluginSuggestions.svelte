@@ -58,7 +58,7 @@
 {#if suggestions.length > 0}
   <ul class="suggestions" role="list">
     {#each suggestions as s (s.id)}
-      {@const view = domainView(s.domains)}
+      {const view = $derived(domainView(s.domains))}
       <li>
         <Card padding="sm" data-suggestion={s.id}>
           <p class="suggest-line">{tr($locale, "add.suggest_line", { name: s.name, count: s.urls.length })}</p>

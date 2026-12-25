@@ -37,8 +37,7 @@
     aria-checked={checked}
     aria-label={label}
     aria-describedby={description ? descId : undefined}
-    class="switch"
-    class:on={checked}
+    class={["switch", { on: checked }]}
     {disabled}
     onclick={toggle}
   >

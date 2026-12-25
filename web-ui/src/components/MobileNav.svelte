@@ -26,8 +26,7 @@
     <button
       onclick={() => onnavigate(item.id)}
       aria-current={current === item.id ? "page" : undefined}
-      class="mobile-tab"
-      class:active={current === item.id}
+      class={["mobile-tab", { active: current === item.id }]}
     >
       <Icon name={item.icon} size={20} />
       <span class="text-[10px] font-medium">{tr($locale, item.key)}</span>
@@ -50,8 +49,7 @@
     <button
       onclick={() => onnavigate(item.id)}
       aria-current={current === item.id ? "page" : undefined}
-      class="mobile-tab"
-      class:active={current === item.id}
+      class={["mobile-tab", { active: current === item.id }]}
     >
       <Icon name={item.icon} size={20} />
       <span class="text-[10px] font-medium">{tr($locale, item.key)}</span>

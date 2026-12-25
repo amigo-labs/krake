@@ -17,8 +17,8 @@
 </script>
 
 <span class="wrap {className}">
-  <span class="dot {status}" class:pulse aria-hidden="true"></span>
-  <span class="label" class:sr-only={!showLabel}>{label}</span>
+  <span class={[`dot ${status}`, { pulse }]} aria-hidden="true"></span>
+  <span class={["label", { "sr-only": !showLabel }]}>{label}</span>
 </span>
 
 <style>

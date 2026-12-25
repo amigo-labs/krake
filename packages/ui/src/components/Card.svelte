@@ -26,9 +26,7 @@
 
 <svelte:element
   this={as}
-  class="card pad-{padding} elev-{elevation} {className}"
-  class:interactive
-  class:selected
+  class={[`card pad-${padding} elev-${elevation} ${className}`, { interactive, selected }]}
   {...rest}
 >
   {@render children()}
