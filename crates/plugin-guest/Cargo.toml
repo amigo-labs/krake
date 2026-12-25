@@ -16,7 +16,7 @@ crate-type = ["cdylib"]
 [dependencies]
 # No `parallel` (the target has no threads) and no `bindgen` (bindings for
 # this target ship pregenerated).
-rquickjs = { version = "0.14", default-features = false }
+rquickjs = { version = "0.15", default-features = false }
 
 [profile.release]
 opt-level = 3

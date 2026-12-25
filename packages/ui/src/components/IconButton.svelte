@@ -32,8 +32,7 @@
 
 <button
   type="button"
-  class="icon-button {size} {tone} {className}"
-  class:is-pressed={pressed}
+  class={[`icon-button ${size} ${tone} ${className}`, { "is-pressed": pressed }]}
   aria-label={label}
   aria-pressed={pressed}
   title={label}

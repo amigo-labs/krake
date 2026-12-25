@@ -108,8 +108,7 @@
       tabindex={focusedIndex === i ? 0 : -1}
       onclick={() => { item.action(); onclose(); }}
       onfocus={() => (focusedIndex = i)}
-      class="menu-item"
-      class:danger={item.tone === "danger"}
+      class={["menu-item", { danger: item.tone === "danger" }]}
     >
       <Icon name={item.icon} size={14} />
       {item.label}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { fade } from "svelte/transition";
   import {
     currentPage, openAddPanel,
@@ -130,7 +131,7 @@
   ></button>
 
   <div
-    use:focusTrap
+    {@attach fromAction(focusTrap)}
     role="dialog"
     aria-modal="true"
     aria-label={tr($locale, "cmd.hint_open")}
@@ -172,7 +173,7 @@
             {section.group}
           </div>
           {#each section.items as cmd}
-            {@const idx = flat.indexOf(cmd)}
+            {const idx = $derived(flat.indexOf(cmd))}
             <button
               id="cmd-{idx}"
               role="option"

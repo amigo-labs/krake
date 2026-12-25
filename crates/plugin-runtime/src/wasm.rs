@@ -594,6 +594,7 @@ impl WasmContext {
                 self.lock().unusable = true;
                 return Err(crate::Error::Timeout(timeout.as_secs().max(1)));
             };
+            // Everything queued has run, unless a job threw.
             let has_jobs = self.op_string(Op::PendingJob, &[], left)? == "true";
             result = self.op_string(
                 Op::EvalString,

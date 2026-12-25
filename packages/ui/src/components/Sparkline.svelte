@@ -62,10 +62,10 @@
       stroke-linecap="round"
       stroke-linejoin="round"
     />
-    {@const max = Math.max(...values, 1)}
-    {@const lastVal = values[values.length - 1]}
-    {@const lastX = (values.length - 1) * (width / Math.max(values.length - 1, 1))}
-    {@const lastY = height - (lastVal / max) * (height - 2) - 1}
+    {const max = $derived(Math.max(...values, 1))}
+    {const lastVal = $derived(values[values.length - 1])}
+    {const lastX = $derived((values.length - 1) * (width / Math.max(values.length - 1, 1)))}
+    {const lastY = $derived(height - (lastVal / max) * (height - 2) - 1)}
     <circle cx={lastX} cy={lastY} r="2" fill={color} class="sparkline-dot" />
   {/if}
 </svg>

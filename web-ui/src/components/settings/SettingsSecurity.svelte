@@ -47,7 +47,7 @@
     <fieldset class="modes" disabled={view.fromEnv}>
       <legend class="text-sm font-semibold mb-3 legend">{tr($locale, "security.mode_label")}</legend>
       {#each AUTH_MODES as mode (mode)}
-        <label class="mode" class:mode-off={blocked(mode)}>
+        <label class={["mode", { "mode-off": blocked(mode) }]}>
           <input
             type="radio"
             name="auth-mode"
@@ -76,7 +76,7 @@
   <SettingsAccount {config} />
 
   {#if pending}
-    {@const mode = pending}
+    {const mode = $derived(pending)}
     <Dialog
       title={tr($locale, "security.confirm_title")}
       size="sm"

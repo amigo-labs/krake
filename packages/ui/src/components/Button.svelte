@@ -54,8 +54,7 @@
 {#if href && !isDisabled}
   <a
     {href}
-    class="btn {variant} {tone} {size} {className}"
-    class:full
+    class={[`btn ${variant} ${tone} ${size} ${className}`, { full }]}
     {...rest}
   >
     {@render body()}
@@ -63,8 +62,7 @@
 {:else}
   <button
     {type}
-    class="btn {variant} {tone} {size} {className}"
-    class:full
+    class={[`btn ${variant} ${tone} ${size} ${className}`, { full }]}
     disabled={isDisabled}
     aria-busy={loading || undefined}
     {...rest}

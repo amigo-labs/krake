@@ -178,18 +178,7 @@ async fn poll_rss_feeds(
     http_client: &reqwest::Client,
 ) -> Result<(), krake_core::Error> {
     // Check if RSS feature is enabled
-    let flags = coordinator
-        .storage()
-        .get_update_state("feature_flags")
-        .await?
-        .unwrap_or_default();
-
-    let rss_enabled = serde_json::from_str::<serde_json::Value>(&flags)
-        .ok()
-        .and_then(|v| v.get("rss_feeds")?.as_bool())
-        .unwrap_or(false);
-
-    if !rss_enabled {
+    if !coordinator.config().await.features.rss_feeds {
         return Ok(());
     }
 
@@ -547,5 +536,37 @@ mod tests {
             "Release.Name"
         );
         assert_eq!(rss_nzb_name("https://x.example/"), "rss-import");
+    }
+
+    /// The feature switch of the config turns polling on: the feed gets a verdict (here
+    /// the refusal of its private address).
+    #[tokio::test]
+    async fn feeds_are_polled_when_the_config_enables_them() {
+        for enabled in [false, true] {
+            let mut config = krake_core::config::Config::default();
+            config.features.rss_feeds = enabled;
+            let storage = krake_core::storage::Storage::open_memory().unwrap();
+            let coordinator = Arc::new(Coordinator::new(config, storage));
+            coordinator
+                .storage()
+                .insert_rss_feed(&krake_core::storage::RssFeedRow {
+                    id: "f".into(),
+                    name: "feed".into(),
+                    url: "http://127.0.0.1:9/feed".into(),
+                    category: String::new(),
+                    interval_minutes: 15,
+                    enabled: true,
+                    last_check: None,
+                    last_error: None,
+                    created_at: String::new(),
+                })
+                .await
+                .unwrap();
+            poll_rss_feeds(&coordinator, &reqwest::Client::new())
+                .await
+                .unwrap();
+            let feeds = coordinator.storage().list_rss_feeds().await.unwrap();
+            assert_eq!(feeds[0].last_error.is_some(), enabled);
+        }
     }
 }

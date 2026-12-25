@@ -795,7 +795,9 @@ impl super::ProtocolBackend for HttpDownloader {
                     .to_string()
             });
 
-        let dest = job.download_dir.join(&fname);
+        // The name comes from a plugin, the API or the server's headers: never let it
+        // leave the download folder.
+        let dest = job.download_dir.join(crate::sanitize_filename(&fname));
         tokio::fs::create_dir_all(&job.download_dir).await?;
         tokio::fs::create_dir_all(&job.temp_dir).await?;
 

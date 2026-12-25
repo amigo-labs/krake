@@ -77,36 +77,21 @@ pub const SESSION_COOKIE: &str = "krake_session";
 /// in before the rename stay signed in; never issued, cleared on logout.
 pub const LEGACY_SESSION_COOKIE: &str = "amigo_session";
 
-/// Return the effective client IP as a string. When `trust_proxy` is true,
-/// the first hop from `X-Forwarded-For` (or the RFC 7239 `Forwarded: for=`
-/// clause) wins; otherwise we fall back to the direct TCP peer. Untrusted
-/// forwarded headers are ignored to prevent source-IP spoofing.
+/// Return the effective client IP as a string. When `trust_proxy` is true, it
+/// is the last public address the forwarding headers name (what the client
+/// itself wrote further to the front can be forged, and would give every login
+/// attempt a fresh rate-limit bucket); otherwise, or when the headers cannot be
+/// trusted, it is the direct TCP peer.
 pub fn client_ip(
     headers: &HeaderMap,
     peer: Option<std::net::SocketAddr>,
     trust_proxy: bool,
 ) -> String {
     if trust_proxy
-        && let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok())
-        && let Some(first) = xff.split(',').next()
+        && let Some(peer) = peer
+        && let Some(ip) = crate::local_auth::client_address(peer.ip(), headers, true)
     {
-        let t = first.trim();
-        if !t.is_empty() {
-            return t.to_string();
-        }
-    }
-    if trust_proxy && let Some(fwd) = headers.get("forwarded").and_then(|v| v.to_str().ok()) {
-        for part in fwd.split(';').flat_map(|s| s.split(',')) {
-            if let Some(v) = part.trim().strip_prefix("for=") {
-                let t = v
-                    .trim_matches('"')
-                    .trim_start_matches('[')
-                    .trim_end_matches(']');
-                if !t.is_empty() {
-                    return t.to_string();
-                }
-            }
-        }
+        return ip.to_string();
     }
     peer.map(|s| s.ip().to_string())
         .unwrap_or_else(|| "unknown".into())
@@ -391,8 +376,13 @@ mod tests {
 
         // Untrusted — proxy header is ignored.
         assert_eq!(client_ip(&h, Some(peer), false), "10.0.0.1");
-        // Trusted — first hop wins.
+        // Trusted — the public client behind the private hops.
         assert_eq!(client_ip(&h, Some(peer), true), "203.0.113.4");
+
+        // What the client itself put in front does not count.
+        let mut forged = HeaderMap::new();
+        forged.insert("x-forwarded-for", "1.2.3.4, 203.0.113.4".parse().unwrap());
+        assert_eq!(client_ip(&forged, Some(peer), true), "203.0.113.4");
 
         // Legacy RFC 7239 Forwarded header.
         let mut h2 = HeaderMap::new();

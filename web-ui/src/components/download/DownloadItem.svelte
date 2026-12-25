@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import { formatBytes, formatSpeed } from "../../lib/api";
   import { openDetailPanel, selectedDownloadId, type Download } from "../../lib/stores";
   import { locale, tr } from "../../lib/i18n";
@@ -109,10 +110,7 @@
 -->
 <div class="dl-fit">
 <div
-  class="dl-item {variant}"
-  class:is-open={isOpen}
-  class:is-checked={checked}
-  class:is-grabbed={grabbed}
+  class={[`dl-item ${variant}`, { "is-open": isOpen, "is-checked": checked, "is-grabbed": grabbed }]}
   role="group"
   aria-label={label}
   style="--i: {index}; --status-ink: {ink}; --status-fill: {statusFill(download.status)}"
@@ -121,7 +119,7 @@
   onpointerup={cancelPress}
   onpointercancel={cancelPress}
   onpointermove={cancelPress}
-  use:dropTarget={{ id: download.id, enabled: reorderEnabled, onReorder: (a, b) => onReorder?.(a, b) }}
+  {@attach fromAction(dropTarget, () => ({ id: download.id, enabled: reorderEnabled, onReorder: (a, b) => onReorder?.(a, b) }))}
 >
   <input
     type="checkbox"
@@ -142,7 +140,7 @@
       : tr($locale, "downloads.reorder_locked")}
     title={reorderEnabled ? undefined : tr($locale, "downloads.reorder_locked")}
     onkeydown={(e) => onGrabKey?.(e, download.id)}
-    use:dragHandle={{ id: download.id, enabled: reorderEnabled, onReorder: () => {} }}
+    {@attach fromAction(dragHandle, () => ({ id: download.id, enabled: reorderEnabled, onReorder: () => {} }))}
   >
     <Icon name="grip" size={14} />
   </button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { HTMLInputAttributes } from "svelte/elements";
   import type { Snippet } from "svelte";
 
   // Wires label/hint/error to the control so screen readers announce a name,
@@ -35,7 +36,7 @@
     max?: number;
     step?: number;
     disabled?: boolean;
-    autocomplete?: string;
+    autocomplete?: HTMLInputAttributes["autocomplete"];
     class?: string;
     /** Render a custom control (select, textarea) instead of the input. */
     children?: Snippet<[{ id: string; describedBy: string | undefined }]>;
@@ -50,7 +51,7 @@
   );
 </script>
 
-<div class="field {className}" class:has-error={!!error}>
+<div class={[`field ${className}`, { "has-error": !!error }]}>
   <label for={id}>
     {label}{#if required}<span class="req" aria-hidden="true">*</span>{/if}
   </label>
@@ -68,7 +69,7 @@
       {disabled}
       {required}
       {autocomplete}
-      class:mono
+      class={{ mono }}
       bind:value
       aria-describedby={describedBy}
       aria-invalid={error ? "true" : undefined}

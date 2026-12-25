@@ -23,7 +23,7 @@
 </script>
 
 <fieldset class="modes" {disabled}>
-  <legend class="legend" class:sr-only={!showLegend}>{tr($locale, "updates.mode_label")}</legend>
+  <legend class={["legend", { "sr-only": !showLegend }]}>{tr($locale, "updates.mode_label")}</legend>
   {#each UPDATE_MODES as mode (mode)}
     <label class="mode">
       <input

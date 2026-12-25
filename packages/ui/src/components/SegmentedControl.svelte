@@ -53,8 +53,7 @@
   aria-label={ariaLabel}
   tabindex="-1"
 
-  class="segmented {size} {className}"
-  class:mono
+  class={[`segmented ${size} ${className}`, { mono }]}
   {onkeydown}
 >
   {#each options as option, i (option.value)}
@@ -64,8 +63,7 @@
       role="radio"
       aria-checked={value === option.value}
       tabindex={value === option.value ? 0 : -1}
-      class="segment"
-      class:selected={value === option.value}
+      class={["segment", { selected: value === option.value }]}
       onclick={() => select(option.value)}
     >
       {#if option.icon}<Icon name={option.icon} size={size === "sm" ? 12 : 14} />{/if}

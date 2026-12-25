@@ -361,3 +361,34 @@ async fn without_the_media_check_a_release_of_documents_succeeds() {
     assert_eq!(outcome, Some(true));
     assert!(meta["failure"].is_null());
 }
+
+/// Pausing stops the transfer: the connection to the news server closes instead of
+/// running on in the background.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pausing_a_usenet_download_closes_its_connection() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (tmp, coord) = usenet_coordinator(port).await;
+    let id = coord
+        .add_nzb_download("stalled", &nzb(&[("a.bin", &["a1@test"])]), None)
+        .await
+        .unwrap();
+    // A server that greets and then never answers.
+    let (mut socket, _) = timeout(Duration::from_secs(5), listener.accept())
+        .await
+        .expect("connection")
+        .unwrap();
+    socket.write_all(b"200 fake news\r\n").await.unwrap();
+
+    coord.pause(&id).await.unwrap();
+    let mut rest = Vec::new();
+    timeout(
+        Duration::from_secs(5),
+        tokio::io::AsyncReadExt::read_to_end(&mut socket, &mut rest),
+    )
+    .await
+    .expect("the connection closes")
+    .ok();
+    assert_eq!(status(&coord, &id).await, "paused");
+    drop(tmp);
+}

@@ -26,8 +26,7 @@
 
 <button
   type="button"
-  class="chip {size} {className}"
-  class:selected
+  class={[`chip ${size} ${className}`, { selected }]}
   {disabled}
   {...rest}
 >

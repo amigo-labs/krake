@@ -19,8 +19,7 @@
 <svg
   width={size}
   height={size}
-  class="shrink-0"
-  class:ring-pulse={active}
+  class={["shrink-0", { "ring-pulse": active }]}
   role={label ? "progressbar" : "presentation"}
   aria-label={label}
   aria-hidden={label ? undefined : "true"}

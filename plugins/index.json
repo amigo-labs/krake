@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "plugins": [
+    {
+      "id": "alldebrid",
+      "name": "AllDebrid",
+      "version": "1.0.0",
+      "description": "Premium link generator — unrestricts links from 70+ file hosters",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:www\\.)?(?:1fichier\\.com|rapidgator\\.net|uploaded\\.net|uploaded\\.to|turbobit\\.net|nitroflare\\.com|filefactory\\.com|ddownload\\.com|katfile\\.com|uploadgig\\.com|alfafile\\.net|k2s\\.cc|keep2share\\.cc|fboom\\.me|tezfiles\\.com|hitfile\\.net|file\\.al|clicknupload\\.co|uptobox\\.com|mega\\.nz|mediafire\\.com|filestore\\.to|hexupload\\.net)/.+",
+      "min_app_version": null,
+      "sha256": "e4a123bfafa0730bf541fafdcb9dc6cb795f71364df15667a571bee4cd5f719f",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/alldebrid/1.0.0/plugin.ts",
+      "tags": [
+        "multi-hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "api.alldebrid.com"
+        ]
+      }
+    },
+    {
+      "id": "bunkr",
+      "name": "Bunkr",
+      "version": "1.0.0",
+      "description": "Downloads bunkr albums and files",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:app\\.)?(?:bunkr\\.ac|bunkr\\.ci|bunkr\\.cr|bunkr\\.fi|bunkr\\.ph|bunkr\\.pk|bunkr\\.ps|bunkr\\.si|bunkr\\.sk|bunkr\\.ws|bunkr\\.black|bunkr\\.red|bunkr\\.media|bunkr\\.site|bunkr\\.su|bunkr\\.ru|bunkr\\.la|bunkr\\.is|bunkr\\.to|bunkr\\.ax|bunkr\\.cat|bunkrr\\.su|bunkrr\\.ru)/(?:a|f|v|i|d)/[^/?#]+",
+      "min_app_version": null,
+      "sha256": "f8ab7db9381ac541c275cf5de4e5e5bbb4061c00d1ebec49acfe88af064caa7b",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/bunkr/1.0.0/plugin.ts",
+      "tags": [
+        "hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "bunkr.ac",
+          "bunkr.ci",
+          "bunkr.cr",
+          "bunkr.fi",
+          "bunkr.ph",
+          "bunkr.pk",
+          "bunkr.ps",
+          "bunkr.si",
+          "bunkr.sk",
+          "bunkr.ws",
+          "bunkr.black",
+          "bunkr.red",
+          "bunkr.media",
+          "bunkr.site",
+          "bunkr.su",
+          "bunkr.ru",
+          "bunkr.la",
+          "bunkr.is",
+          "bunkr.to",
+          "bunkr.ax",
+          "bunkr.cat",
+          "bunkrr.su",
+          "bunkrr.ru",
+          "app.bunkr.ac",
+          "app.bunkr.ci",
+          "app.bunkr.cr",
+          "app.bunkr.fi",
+          "app.bunkr.ph",
+          "app.bunkr.pk",
+          "app.bunkr.ps",
+          "app.bunkr.si",
+          "app.bunkr.sk",
+          "app.bunkr.ws",
+          "app.bunkr.black",
+          "app.bunkr.red",
+          "app.bunkr.media",
+          "app.bunkr.site",
+          "app.bunkr.su",
+          "app.bunkr.ru",
+          "app.bunkr.la",
+          "app.bunkr.is",
+          "app.bunkr.to",
+          "app.bunkr.ax",
+          "app.bunkr.cat",
+          "app.bunkrr.su",
+          "app.bunkrr.ru",
+          "apidl.bunkr.ru"
+        ]
+      }
+    },
+    {
+      "id": "filester",
+      "name": "Filester",
+      "version": "1.0.1",
+      "description": "Downloads filester.me / filester.si files and folders",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:www\\.)?filester\\.(?:me|si)/(?:d|f)/[A-Za-z0-9_-]+",
+      "min_app_version": null,
+      "sha256": "58a1912190376d928ebb688e9f80af75ca0e1fed76659555e3dd28b48b9cd520",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/filester/1.0.1/plugin.ts",
+      "tags": [
+        "hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "filester.me"
+        ]
+      }
+    },
+    {
+      "id": "generic-http",
+      "name": "Generic HTTP",
+      "version": "5.0.0",
+      "description": "Generic fallback — detects media and download links on any page",
+      "author": "",
+      "url_pattern": "https?://.+",
+      "min_app_version": null,
+      "sha256": "2b89f3a065ad0b3c2dc71f7d5123d2f14f1e14c203a1dd6fec65a521959950a4",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/generic-http/5.0.0/plugin.ts",
+      "tags": [
+        "generic"
+      ],
+      "api_version": 1,
+      "permissions": null
+    },
+    {
+      "id": "gofile",
+      "name": "Gofile",
+      "version": "1.0.2",
+      "description": "Downloads gofile.io folders (every file, subfolders one level deep)",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:www\\.)?gofile\\.io/d/[A-Za-z0-9-]+",
+      "min_app_version": null,
+      "sha256": "6e9655bac5f104ed1e526416e55d13cf133e5ceae6333a8bcde23b03f7a54c16",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/gofile/1.0.2/plugin.ts",
+      "tags": [
+        "hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "api.gofile.io"
+        ]
+      }
+    },
+    {
+      "id": "premiumize",
+      "name": "Premiumize",
+      "version": "1.0.0",
+      "description": "Premium link generator — unrestricts links from 60+ file hosters",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:www\\.)?(?:1fichier\\.com|rapidgator\\.net|uploaded\\.net|uploaded\\.to|turbobit\\.net|nitroflare\\.com|filefactory\\.com|ddownload\\.com|katfile\\.com|uploadgig\\.com|alfafile\\.net|k2s\\.cc|keep2share\\.cc|fboom\\.me|tezfiles\\.com|hitfile\\.net|file\\.al|clicknupload\\.co|uptobox\\.com)/.+",
+      "min_app_version": null,
+      "sha256": "5a264b012815b3453aa6c0ac95b7e35d4fbc98c0ec0230486ad8d363e9112dca",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/premiumize/1.0.0/plugin.ts",
+      "tags": [
+        "multi-hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "www.premiumize.me"
+        ]
+      }
+    },
+    {
+      "id": "real-debrid",
+      "name": "Real-Debrid",
+      "version": "1.0.0",
+      "description": "Premium link generator — unrestricts links from 80+ file hosters",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:www\\.)?(?:1fichier\\.com|rapidgator\\.net|uploaded\\.net|uploaded\\.to|turbobit\\.net|nitroflare\\.com|filefactory\\.com|ddownload\\.com|katfile\\.com|megaupload\\.nz|filestore\\.to|hexupload\\.net|uploadgig\\.com|alfafile\\.net|filerio\\.in|filenext\\.com|isra\\.cloud|worldbytez\\.com|k2s\\.cc|keep2share\\.cc|fboom\\.me|tezfiles\\.com|hitfile\\.net|file\\.al|clicknupload\\.co|filespace\\.com|uptobox\\.com)/.+",
+      "min_app_version": null,
+      "sha256": "1aca43224f22f6483ae2a704d3d94fd7283e42a29977e35ced0b9e87f6f33781",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/real-debrid/1.0.0/plugin.ts",
+      "tags": [
+        "multi-hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "api.real-debrid.com"
+        ]
+      }
+    },
+    {
+      "id": "xfilesharing",
+      "name": "XFileSharingPro (Generic)",
+      "version": "1.0.0",
+      "description": "Generic plugin for 50+ file hosting sites based on XFileSharingPro",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(?:www\\.)?(?:ddownload\\.com|katfile\\.com|hexupload\\.net|clicknupload\\.co|file\\.al|uploadrar\\.com|filerio\\.in|filenext\\.com|isra\\.cloud|worldbytez\\.com|uploadbank\\.com|fastclick\\.to|dailyuploads\\.net|userupload\\.net|mx-sh\\.net|streamvid\\.net|upstream\\.to|hotlink\\.cc|douploads\\.net|uploadev\\.org|sfile\\.mobi|anonfiles\\.la|fikper\\.com|filelox\\.com|down\\.fast-down\\.com|ouo\\.press|drop\\.download|mexa\\.sh)/.+",
+      "min_app_version": null,
+      "sha256": "c8d4a12e83d8320312232e070c5b780d27f53288d64e36020a83243356f693a0",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/xfilesharing/1.0.0/plugin.ts",
+      "tags": [
+        "hoster"
+      ],
+      "api_version": 1,
+      "permissions": null
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "version": "1.2.0",
+      "description": "Download videos from YouTube",
+      "author": "amigo-labs",
+      "url_pattern": "https?://(www\\.)?(youtube\\.com/(watch|shorts|embed)|youtu\\.be/)",
+      "min_app_version": null,
+      "sha256": "724f140e5e6d14b2c1dcf406df48d84b48dcb89f34cc599e05cdd1ee0a28e1c7",
+      "download_url": "https://krake-registry.amigo-labs.dev/plugins/youtube/1.2.0/plugin.ts",
+      "tags": [
+        "hoster"
+      ],
+      "api_version": 1,
+      "permissions": {
+        "domains": [
+          "www.youtube.com"
+        ]
+      }
+    }
+  ]
+}
