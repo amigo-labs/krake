@@ -18,7 +18,18 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let config_path = Config::resolve_path();
-    let mut config = Config::load(&config_path).unwrap_or_default();
+    let mut config = match Config::load(&config_path) {
+        Ok(config) => config,
+        // Defaults would reopen the first-run setup to whoever comes first and
+        // overwrite the file: a config that is there but unreadable stops the start.
+        Err(e) if config_path.exists() => {
+            anyhow::bail!("{} cannot be used: {e}", config_path.display())
+        }
+        Err(e) => {
+            tracing::warn!("No config file could be written, using defaults: {e}");
+            Config::default()
+        }
+    };
 
     // Env overrides — useful for Docker / IaC where flipping `bind` or
     // enabling reverse-proxy awareness shouldn't require editing a TOML
