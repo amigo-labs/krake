@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.1.23](https://github.com/amigo-labs/krake/compare/v0.1.22...v0.1.23) (2026-12-25)
+
+
+### Bug Fixes
+
+* **core:** keep downloads in their folder and make pausing reliable ([a4e6910](https://github.com/amigo-labs/krake/commit/a4e6910cbaa05e2858c5a320a12e0a37cb192afa))
+* file names, pausing, proxy addresses and config errors; dependencies ([b442ad3](https://github.com/amigo-labs/krake/commit/b442ad3a02df793ec160aa092cfd44a6291eda05))
+* **server:** poll RSS feeds when the config enables them ([ead3993](https://github.com/amigo-labs/krake/commit/ead39932bfad90fc942f0ffed87bcf2c44529f23))
+* **server:** refuse to start on an unreadable config ([25f42fe](https://github.com/amigo-labs/krake/commit/25f42fe4583ca50f76d8e12c65b94cc6ad0d00c1))
+* **server:** take the rate-limit address from the hop the proxy added ([a8adddb](https://github.com/amigo-labs/krake/commit/a8adddb682dd9eba941611b8bb9dc1fd48da911c))
+
 ## [0.1.22](https://github.com/amigo-labs/krake/compare/v0.1.21...v0.1.22) (2026-12-14)
 
 
