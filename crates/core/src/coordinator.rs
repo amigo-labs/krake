@@ -494,7 +494,7 @@ impl Coordinator {
             id: id.clone(),
             url: entry.url.clone(),
             protocol: entry.protocol.as_str().to_string(),
-            filename: entry.filename,
+            filename: entry.filename.as_deref().map(crate::sanitize_filename),
             filesize: entry.filesize,
             status: QueueStatus::Queued.as_str().to_string(),
             priority,
@@ -917,6 +917,10 @@ impl Coordinator {
                 let request_headers = &request_headers;
 
                 async move {
+                    // Paused or cancelled during the wait: don't start over.
+                    if *crx.borrow() {
+                        return RetryOutcome::Abort(crate::Error::Cancelled);
+                    }
                     if attempt > 0 {
                         // The wait is over: this attempt is a transfer again.
                         let _ = storage.clear_retrying_mark(download_id).await;
@@ -939,14 +943,19 @@ impl Coordinator {
 
                     let result = if protocol == "usenet" {
                         // Usenet is special: needs Storage for server configs + NZB data
-                        run_usenet_download(
-                            storage,
-                            download_id,
-                            download_dir,
-                            row_filename.as_deref(),
-                            ptx,
-                        )
-                        .await
+                        let mut crx = crx;
+                        tokio::select! {
+                            result = run_usenet_download(
+                                storage,
+                                download_id,
+                                download_dir,
+                                row_filename.as_deref(),
+                                ptx,
+                            ) => result,
+                            _ = crate::protocol::wait_for_cancel(&mut crx) => {
+                                Err(crate::Error::Cancelled)
+                            }
+                        }
                     } else {
                         // HTTP, HLS, DASH — use ProtocolBackend trait dispatch
                         let backend: Box<dyn crate::protocol::ProtocolBackend> =
@@ -1065,7 +1074,17 @@ impl Coordinator {
                 }
             }
 
-            active.lock().await.remove(&download_id);
+            // A download paused and resumed in the meantime has a new task: only take
+            // out this task's own entry, or the new one could not be paused any more.
+            {
+                let mut active = active.lock().await;
+                if active
+                    .get(&download_id)
+                    .is_some_and(|dl| dl.cancel_tx.subscribe().same_channel(&cancel_rx))
+                {
+                    active.remove(&download_id);
+                }
+            }
             // Signal the queue to advance and start the next queued download
             queue_notify.notify_one();
         });

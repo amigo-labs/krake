@@ -322,7 +322,9 @@ impl super::ProtocolBackend for DashDownloader {
                 .to_string()
                 .replace(".mpd", ".mp4")
         });
-        let dest = job.download_dir.join(&fname);
+        // The name comes from a plugin, the API or the server's headers: never let it
+        // leave the download folder.
+        let dest = job.download_dir.join(crate::sanitize_filename(&fname));
         tokio::fs::create_dir_all(&job.download_dir).await?;
         // Per-download scratch space for the segment temp files.
         let seg_dir = job.temp_dir.join(format!("dash-{}", job.download_id));

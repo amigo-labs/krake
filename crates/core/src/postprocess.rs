@@ -446,7 +446,6 @@ fn extract_tar(archive: &Path, output_dir: &Path) -> Result<(), crate::Error> {
             &archive.to_string_lossy(),
             "-C",
             &output_dir.to_string_lossy(),
-            "--no-absolute-names",
         ],
     )
 }
@@ -1139,6 +1138,26 @@ mod tests {
         assert!(!is_safe_archive_entry("..\\..\\win")); // backslash normalised
         assert!(!is_safe_archive_entry(".."));
         assert!(!is_safe_archive_entry(""));
+    }
+
+    #[test]
+    fn extract_tar_unpacks_an_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("film.txt"), b"hello").unwrap();
+        let tar_path = dir.path().join("film.tar");
+        let status = Command::new("tar")
+            .arg("cf")
+            .arg(&tar_path)
+            .arg("-C")
+            .arg(dir.path())
+            .arg("film.txt")
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let out = dir.path().join("out");
+        std::fs::create_dir(&out).unwrap();
+        extract_tar(&tar_path, &out).unwrap();
+        assert_eq!(std::fs::read(out.join("film.txt")).unwrap(), b"hello");
     }
 
     #[test]

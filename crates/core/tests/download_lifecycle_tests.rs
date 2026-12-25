@@ -672,3 +672,58 @@ async fn test_cancel_removes_temp_chunks() {
     }
     assert!(left.is_empty(), "temp files left after cancel: {left:?}");
 }
+
+/// A file name from a plugin or the API never leads out of the download folder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_name_cannot_leave_the_download_folder() {
+    let mock = MockServer::start().await;
+    mount_static_file(&mock, "/file.bin", b"payload").await;
+    let (tmp, coord) = lifecycle_coordinator();
+    let rx = coord.subscribe();
+    let id = coord
+        .add_download(
+            &format!("{}/file.bin", mock.uri()),
+            Some("../escaped.bin".into()),
+        )
+        .await
+        .expect("add_download");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+    assert!(tmp.path().join("escaped.bin").exists());
+    let row = coord.storage().get_download(&id).await.unwrap().unwrap();
+    assert_eq!(row.filename.as_deref(), Some("escaped.bin"));
+}
+
+/// Pause during the retry backoff, then resume: the old task ends without taking the new
+/// task's entry with it, so the download can be paused again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_resumed_download_can_be_paused_again_after_the_old_task_ended() {
+    let mock = MockServer::start().await;
+    Mock::given(method("HEAD"))
+        .respond_with(ResponseTemplate::new(503))
+        .mount(&mock)
+        .await;
+    let (_tmp, coord) = lifecycle_coordinator_with(|config| {
+        config.retry.max_retries = 10;
+        config.retry.base_delay_secs = 1.0;
+        config.retry.max_delay_secs = 1.0;
+    });
+    let id = coord
+        .add_download(&format!("{}/file.bin", mock.uri()), None)
+        .await
+        .expect("add_download");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    coord.pause(&id).await.expect("pause");
+    coord.resume(&id).await.expect("resume");
+    // Long enough for the old task to wake from its backoff and end.
+    tokio::time::sleep(Duration::from_millis(1800)).await;
+    coord.pause(&id).await.expect("pause again");
+    // An attempt that was just starting may still send its request.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let requests = mock.received_requests().await.unwrap().len();
+    tokio::time::sleep(Duration::from_millis(2500)).await;
+    assert_eq!(
+        mock.received_requests().await.unwrap().len(),
+        requests,
+        "a paused download makes no requests"
+    );
+}
