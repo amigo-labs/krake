@@ -100,7 +100,11 @@ krake/
 ├── Cargo.toml                   # Workspace root
 ├── Cargo.lock
 ├── Cross.toml                   # cross-rs build config
+├── rust-toolchain.toml          # Pinned toolchain; bump with CI and docker/Dockerfile
+├── package.json / pnpm-workspace.yaml   # pnpm workspace: web-ui, packages/ui, plugin-sdk
+├── wrangler.jsonc, redirect/    # Worker that only redirects the old marketing site
 ├── release-please-config.json
+├── .github/workflows/           # ci, release-please, release-build, registry-publish, site-data
 ├── crates/
 │   ├── core/
 │   │   ├── Cargo.toml
@@ -124,6 +128,9 @@ krake/
 │   │       │   ├── dash.rs      # DASH/MPD manifest + segments
 │   │       │   └── usenet/      # NNTP client, NZB, yEnc
 │   │       ├── storage.rs
+│   │       ├── linklist.rs      # Links out of a text file / paste
+│   │       ├── env.rs           # KRAKE_* variables with AMIGO_* fallback
+│   │       ├── migrate.rs       # Moves pre-rename files (amigo.db → krake.db)
 │   │       └── config.rs
 │   ├── extractors/
 │   │   ├── Cargo.toml
@@ -131,6 +138,7 @@ krake/
 │   │       ├── lib.rs
 │   │       ├── error.rs
 │   │       ├── traits.rs        # Extractor trait, MediaStream types
+│   │       ├── generic/         # Media found in any page (metadata, players)
 │   │       └── youtube/
 │   │           ├── mod.rs
 │   │           ├── formats.rs       # Format/quality selection
@@ -141,19 +149,24 @@ krake/
 │   │   ├── Cargo.toml
 │   │   └── src/
 │   │       ├── lib.rs
+│   │       ├── bytecode_cache.rs # Compiled plugin bytecode, daemon-only
 │   │       ├── engine.rs        # Engine config, shared resolve/postProcess/spec scripts
 │   │       ├── host_api.rs      # krake.* host functions (daemon side)
 │   │       ├── host_fns.rs      # Host-function table + JS shim
+│   │       ├── guest_tools.rs   # Finds the Wasm toolchain (shared with build.rs)
 │   │       ├── ipc.rs           # Daemon ↔ plugin host wire protocol
+│   │       ├── permissions.rs   # Domain allowlist, widening check
 │   │       ├── plugin_host.rs   # Child process that runs plugin JS
 │   │       ├── process_host.rs  # Spawns/supervises the plugin host
 │   │       ├── bin/krake-plugin-host.rs
 │   │       ├── loader.rs
 │   │       ├── registry.rs      # Plugin marketplace
+│   │       ├── registry_build.rs # Builds/signs/checks the registry
 │   │       ├── sandbox.rs
 │   │       ├── transpiler.rs    # TypeScript → JS via SWC
 │   │       ├── types.rs
 │   │       ├── updater.rs       # Plugin auto-updates
+│   │       ├── wasm_config.rs   # wasmtime settings (shared with build.rs)
 │   │       └── wasm.rs          # Wasm executor: runs the plugin guest in wasmtime
 │   ├── plugin-guest/            # QuickJS as WebAssembly (not a workspace member)
 │   ├── server/
@@ -162,6 +175,13 @@ krake/
 │   │       ├── main.rs
 │   │       ├── lib.rs
 │   │       ├── api.rs           # REST API routes
+│   │       ├── auth.rs          # require_auth, setup guard, principals
+│   │       ├── local_auth.rs    # Login-free private networks (auth_mode)
+│   │       ├── login.rs / password.rs / account.rs  # Sessions, hashing, admin login
+│   │       ├── setup.rs         # First-run wizard
+│   │       ├── pairing.rs       # CLI device pairing
+│   │       ├── net_guard.rs     # Refuses outbound URLs to private addresses
+│   │       ├── security_headers.rs # CSP & co.
 │   │       ├── background.rs    # Background tasks (RSS, etc.)
 │   │       ├── ws.rs            # WebSocket endpoint
 │   │       ├── clicknload.rs    # Click'n'Load on port 9666
@@ -177,7 +197,15 @@ krake/
 │   └── cli/
 │       ├── Cargo.toml
 │       └── src/
-│           └── main.rs
+│           ├── main.rs
+│           ├── plugins_remote.rs # Plugin commands against the paired server
+│           ├── registry_cmd.rs  # `krake plugins registry …`
+│           └── remotes.rs       # Paired servers
+├── packages/ui/                 # @amigo-labs/krake-ui — tokens, generated theme, primitives
+│   ├── src/tokens.css, tokens.spec.json
+│   ├── src/theme/               # Generated in amigo-labs/website, never edited
+│   ├── src/components/          # Button, Card, Dialog, Icon, ChunkViz, ProgressRing, Sparkline, …
+│   └── scripts/                 # check-*.mjs (contrast, aliases, no neon)
 ├── web-ui/
 │   ├── package.json
 │   ├── vite.config.ts
@@ -188,31 +216,37 @@ krake/
 │       ├── lib/
 │       │   ├── api.ts
 │       │   ├── stores.ts
+│       │   ├── wsEvents.ts       # Parses DownloadEvent from the WebSocket
+│       │   ├── i18n.ts           # UI strings (en, de), tr()
+│       │   ├── keymap.ts, theme.ts, settings.ts, …
 │       │   └── toast.ts
 │       ├── components/
 │       │   ├── AddPanel.svelte
 │       │   ├── CaptchaDialog.svelte
-│       │   ├── ChunkViz.svelte
+│       │   ├── CommandPalette.svelte
 │       │   ├── ContextMenu.svelte
 │       │   ├── DetailPanel.svelte
-│       │   ├── DownloadCard.svelte
-│       │   ├── DownloadCompactRow.svelte
 │       │   ├── DropZone.svelte
 │       │   ├── FeedbackDialog.svelte
-│       │   ├── Icon.svelte
-│       │   ├── Mascot.svelte
-│       │   ├── ProgressRing.svelte
+│       │   ├── MobileNav.svelte
+│       │   ├── PairingModal.svelte
+│       │   ├── PluginSuggestions.svelte
+│       │   ├── QualitySelect.svelte
 │       │   ├── ShortcutsDialog.svelte
 │       │   ├── SidePanel.svelte
 │       │   ├── SkeletonCard.svelte
-│       │   ├── Sparkline.svelte
 │       │   ├── Toasts.svelte
+│       │   ├── UpdateModeChoices.svelte
+│       │   ├── UpdatePrompt.svelte
+│       │   ├── download/         # DownloadItem, DownloadList
 │       │   └── settings/         # Settings subpanels
 │       └── pages/
 │           ├── Downloads.svelte
 │           ├── History.svelte
+│           ├── Login.svelte
 │           ├── Plugins.svelte
-│           └── Settings.svelte
+│           ├── Settings.svelte
+│           └── Setup.svelte
 ├── tauri/
 │   ├── Cargo.toml
 │   ├── tauri.conf.json
@@ -254,6 +288,10 @@ krake/
 │   └── de.json
 ├── scripts/
 │   ├── install.sh
+│   ├── container-start.sh
+│   ├── plugin-live-test.mjs     # Plugins against real hosts (links in plugins/live-links.example.txt)
+│   ├── ui-lint.mjs, ui-budget.json
+│   ├── version-consistency.mjs  # One version across Cargo, package.json, Tauri, manifest
 │   ├── sign-update-archives.sh  # Ed25519 .sig for self-update archives
 │   ├── updater-latest-json.mjs  # Tauri 2 latest.json for the desktop updater
 │   ├── updater-key-id-guard.mjs # Desktop .sig files carry the pubkey's key ID
@@ -261,6 +299,7 @@ krake/
 ├── docker/
 │   ├── Dockerfile
 │   ├── Dockerfile.dev
+│   ├── docker-entrypoint.sh     # PUID/PGID, then drops to the krake user
 │   ├── docker-compose.yml       # Pulls the published image
 │   ├── docker-compose.local.yml # Builds from source
 │   └── docker-compose.dev.yml
@@ -269,6 +308,9 @@ krake/
 └── docs/
     ├── plugin-api.md
     ├── architecture.md
+    ├── hosting.md                # Deployment variants, login modes, reverse proxy, env vars
+    ├── release-todo.md
+    ├── site/                     # Data for amigo-labs.dev/krake (project.yml)
     ├── plan-youtube-hls-dash.md
     ├── plan-plugin-sdk.md
     ├── protocol-backends.md
@@ -296,7 +338,7 @@ krake/
 | CLI | **clap** | Standard für Rust CLIs |
 | Serialisierung | **serde + serde_json** | Standard |
 | Logging | **tracing** | Structured, async-aware |
-| Archiv-Handling | **sevenz-rust, unrar, flate2** | Entpacken nach Download |
+| Archiv-Handling | **sevenz-rust2, unrar, zip; tar.gz über das externe `tar`, PAR2 über das externe `par2`** | Entpacken nach Download |
 | DLC Container | **AES-128-CBC + Base64** | DLC Import/Export |
 | i18n | **Eigene Impl, JSON Locales** | en, de out of the box |
 
@@ -312,8 +354,8 @@ krake/
 - Connection Pooling pro Host
 - Redirect-Following mit Loop-Detection
 - Cookie-Jar pro Session und pro Plugin
-- Custom Header-Support (Referer, User-Agent Rotation)
-- HTTPS mit nativer TLS (rustls)
+- Custom Header-Support (Referer, konfigurierbarer User-Agent)
+- HTTPS über reqwest mit Default-Features (`native-tls`)
 - Streaming-Downloads für unbekannte Dateigröße
 
 #### HLS & DASH
@@ -323,7 +365,7 @@ krake/
 
 #### Usenet (NNTP/NNTPS)
 - SSL/TLS, Multi-Server mit Prioritäten
-- Multi-Connection pro Server (10-50)
+- Verbindungspool pro Server; die Segmente eines Jobs laufen derzeit nacheinander über eine Verbindung
 - yEnc-Decoding, NZB-Import
 - PAR2-Verify/Repair, Auto-Unrar
 
@@ -338,15 +380,15 @@ krake/
   - AES-128-CBC Verschlüsselung
   - Base64-Encoding für Transport
   - Kompatibel mit JDownloader und anderen Tools
-- **CCF/RSDF**: Weitere Container-Formate (legacy, niedrigere Priorität)
+- **CCF/RSDF**: Weitere Container-Formate (legacy, niedrigere Priorität) — im Core nur Stubs, Helfer gibt es im Plugin-SDK
 
 #### Chunk-Manager
-- Dynamische Chunk-Größe, Hash-Verification
-- Memory-Mapped I/O Reassembly
+- Chunk-Größe aus Dateigröße und Chunk-Anzahl, Prüfung über die Gesamtgröße (kein Hash)
+- Reassembly gepuffert in eine `.part`-Datei, dann atomares Umbenennen
 - Temp-Dateien, Cleanup bei Abbruch
 
 #### Bandwidth-Scheduler
-- Global, Per-Download, Per-Protokoll Limits
+- Globales Limit; es greift nur im HTTP-Backend. `http_limit` / `usenet_limit` stehen in der Config, werden aber nicht ausgewertet
 - Zeitbasierte Schedules
 
 #### Queue & Scheduler
@@ -388,7 +430,7 @@ module.exports = {
     apiVersion: 1,                        // host-API major (HOST_API_VERSION)
     urlPattern: "https?://my-hoster\\.com/.+",
 
-    resolve(url: string): DownloadPackage {
+    resolve(url: string, options?: MediaOptions): DownloadPackage {
         const page = krake.httpGet(url);
         const link = krake.htmlQueryAttr(page.body, "a.download-btn", "href");
         return {
@@ -405,6 +447,7 @@ module.exports = {
 
     // Optional
     description: "...", author: "...",
+    mediaOptions: true,                   // honours options { maxResolution, audioOnly } (Entscheidung 19)
     pluginType: "hoster",                 // "multi-hoster" | "hoster" | "generic"
     permissions: { domains: ["my-hoster.com"] }, // hosts krake.http* may reach
     checkOnline(url): "online" | "offline" | "unknown" { /* ... */ },
@@ -512,13 +555,26 @@ Für komplexere Plugins existiert das separate Package `@amigo-labs/krake-plugin
 Alle Routen unter `/api/v1/`. DLC-Import per HTTP geht über `POST /downloads/container` (multipart, Feld `file`); DLC-Export läuft aktuell nur über die CLI (`krake export-dlc`).
 
 ```
+# Login, first-run setup, CLI pairing
+POST   /login
+POST   /logout
+GET    /me
+GET    /setup/status
+POST   /setup/complete                    # 410 once setup is done
+POST   /pairing/start
+GET    /pairing/status
+GET    /pairing/pending
+POST   /pairing/approve
+POST   /pairing/deny
+GET    /desktop/session                   # desktop app only: launch token → session
+
 # Server status
 GET    /status
 GET    /stats
 GET    /system-info
 
 # Downloads
-POST   /downloads                         # single URL
+POST   /downloads                         # single URL, optional quality (best|720p|480p|360p|audio)
 GET    /downloads
 GET    /downloads/{id}
 PATCH  /downloads/{id}                    # pause / resume / retry
@@ -567,6 +623,11 @@ DELETE /rss/{id}
 # Self-update (core + plugins)
 GET    /updates/check
 POST   /updates/core
+GET    /updates/mode                      # update choice (desktop app)
+PUT    /updates/mode
+POST   /updates/announced
+GET    /updates/plugins/available         # marketplace
+POST   /updates/plugins/update-all
 POST   /updates/plugins/{id}
 POST   /updates/plugins/{id}/install
 
@@ -586,6 +647,11 @@ WS     /ws
 # NZBGet JSON-RPC compatibility (root path, not under /api/v1)
 POST   /jsonrpc
 POST   /{username}/jsonrpc
+
+# Click'n'Load (own listener on 127.0.0.1:9666; not in the desktop app)
+GET    /jdcheck.js
+POST   /flash/add
+POST   /flash/addcrypted2
 ```
 
 ---
@@ -599,7 +665,7 @@ Tatsächlich unterstützte Sub-Commands (aus `crates/cli/src/main.rs`):
 krake <URL> [URL...]
 krake get <URL> -o ./downloads --chunks 8
 
-# Queue-based (requires server/DB)
+# Queue-based (opens `krake.db` in the working directory itself, not the running or paired server)
 krake add <URL>                          # queue a URL
 krake add --nzb <file.nzb>               # import NZB
 krake add --dlc <file.dlc>               # import DLC container
@@ -616,7 +682,7 @@ krake config set <key> <value>
 krake plugins list
 krake plugins enable <id>
 krake plugins login <id>
-krake plugins install <id>
+krake plugins install <id> [--yes]
 krake plugins search <query>
 krake plugins update [id] [--yes]        # on the paired server
 krake plugins test <plugin.ts> [url]     # run spec or resolve a URL
@@ -629,10 +695,13 @@ krake update apply [--yes]
 # Remote pairing (CLI → remote krake-server / Docker)
 krake login <url> [--name <alias>]
 krake remote list|remove <name>|use <name>
+
+# Global: -v/--verbose, --mode fancy|plain|json, --no-color
 ```
 
 The daemon lives in the separate `krake-server` binary (and the Docker
-image that wraps it). `krake` is strictly a client + direct downloader.
+image that wraps it). `krake` is a direct downloader; only `krake login` and
+`krake plugins install|search|update` (`--remote <name>`) talk to a paired server.
 
 Torrent/Magnet sind aktuell nicht implementiert. `crates/core/src/protocol/` enthält nur `http`, `hls`, `dash`, `usenet`.
 
@@ -647,7 +716,8 @@ Torrent/Magnet sind aktuell nicht implementiert. `crates/core/src/protocol/` ent
 - **Tests**: Unit-Tests inline, Integration-Tests in `crates/*/tests/` (siehe `tests/README.md`)
 - **Svelte**: TypeScript strict, Tailwind CSS v4
 - **Git**: Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`)
-- **CI**: `cargo test`, `cargo clippy`, `npm run check`, Docker Build
+- **CI**: `cargo test`, `cargo clippy`, `pnpm check`, Docker Build (alle Jobs: `.github/workflows/ci.yml`)
+- **Plugins**: a changed plugin under `plugins/` must raise its `version` (CI job `registry-check`)
 - **Spec-Driven Development**: Every feature starts with a spec in `docs/specs/` before implementation
 
 ### Spec-Driven Development Workflow
@@ -721,7 +791,7 @@ Pitfalls that code and git history don't show. Short entries; `/spec-build` adds
 - **`pkill -f <test name>` kills the shell that runs it**, because the pattern is in its own command line. Stop a hung test binary by PID.
 - **The build needs `protoc`.** `cargo build` / `clippy` fail in `pssh-box`'s build script without it (`apt-get install protobuf-compiler`); CI installs it.
 - **`vite dev` hides what the server enforces.** It sets no CSP header and proxies `/api`, so a blocked font or script only shows against the real server (`cargo run -p krake-server`). A debug server reads `web-ui/dist` from disk: rebuild the UI, no server restart.
-- **The server refuses downloads from private addresses**, loopback included (`crates/server/src/net_guard.rs`, no setting). A local test server therefore cannot feed running downloads into a served UI; tests reach the coordinator directly (`crates/core/tests/download_lifecycle_tests.rs`). For a UI run with live transfers use a public URL, or a throwaway binary built with the guard argument flipped — never committed.
+- **The server refuses downloads from private addresses**, loopback included (`crates/server/src/net_guard.rs`, no setting; it checks the submitted URL, not redirects or what a plugin returns). A local test server therefore cannot feed running downloads into a served UI; tests reach the coordinator directly (`crates/core/tests/download_lifecycle_tests.rs`). For a UI run with live transfers use a public URL, or a throwaway binary built with the guard argument flipped — never committed.
 - **Login is rate-limited** (10 attempts per window, `crates/server/src/login.rs`). A browser script that logs in once per state or width locks itself out and then times out waiting for the list: log in once and reuse the cookies.
 - **Progress lives in memory until a transfer ends.** Bytes and speed of a running download are not in SQLite; REST handlers overlay them with `Coordinator::overlay_live_progress`. A new endpoint that returns download rows needs the same call.
 - **`target/` fills a session's disk.** Every test build leaves a test executable in `target/debug/deps`; after a few full gate runs they reach 15+ GB and links fail with "No space left on device" or a linker `Bus error`. Delete `target/debug/incremental` and the test executables in `target/debug/deps` (files with the execute bit, not `.rlib`/`.rmeta`/`.d`/`.so`) — only while no cargo command runs, or a parallel build loses its incremental files mid-compile.
@@ -743,7 +813,7 @@ The project facts the shared spec skills (`spec`, `spec-build`, `spec-check`, `s
 - **AC subject** — "Krake …" (or the surface: "The server …", "The CLI …").
 - **Performance AC example** — "A queue of 1 000 downloads loads from SQLite in under 200 ms (integration test under `crates/core/tests/`, release build)".
 - **Tests** — Rust unit tests inline, integration tests in `crates/*/tests/` (`tests/README.md`), plugin spec files `plugins/**/plugin.spec.ts` through `crates/plugin-runtime/tests/spec_runner.rs`, web UI unit tests (`pnpm --filter @amigo-labs/krake-web-ui test`), plugin SDK tests (`pnpm --filter @amigo-labs/krake-plugin-sdk test`). Red run: `cargo test -p <crate> <test_name>` (crates `krake-core`, `krake-extractors`, `krake-plugin-runtime`, `krake-server`, `krake-cli`), or the package's `test` script with the file. Tests use local test servers, never real hosters. Manual only for what cannot be automated (visual design, a real hoster or Usenet provider).
-- **CI-only checks** — the release-build guard (pinned signing keys), `cargo audit`, `pnpm audit`, the Docker build and the release builds.
+- **CI-only checks** — the release-build guard (pinned signing keys), clippy of the desktop app (`--features tauri`), the registry check on PRs (a changed plugin raises its version), the updater release scripts, `cargo audit`, `pnpm audit`, the Docker build, the release builds and the site-data check.
 - **Build check** — `mkdir -p web-ui/dist && cargo check --workspace --locked` (needs `protoc`, like CI).
 - **Conventions** — "Coding-Konventionen" above (English only, `thiserror` in libraries and `anyhow` only in binaries, async I/O without `block_on` in the core, TypeScript strict, Tailwind v4); lints are silenced only with `#[expect(.., reason = ..)]`, never `#[allow]` (workspace lint `allow_attributes`); UI follows the design system (`.impeccable.md`, summary in "Design System"); user-visible strings in `locales/en.json` and `de.json`; plugin code never gets direct network, filesystem or process access.
 - **Stopping points** — a new dependency (`Cargo.toml`, `package.json`), a change of the plugin host API (`HOST_API_VERSION`, `krake.d.ts`, `docs/plugin-api.md`), a SQLite schema change, a widened plugin sandbox, new `unsafe`, a test that would have to be disabled, an architectural decision not yet under "Wichtige Design-Entscheidungen", an AC that turns out wrong.
