@@ -185,7 +185,9 @@ fn run(op: u8, args: &[&[u8]]) -> OpResult {
             OP_HAS_EXPORT => has_export(&ctx, text(args, 0)?),
             OP_EXPORT_JSON => export_json(&ctx, text(args, 0)?),
             OP_REQUIRE_FN => require_fn(&ctx, text(args, 0)?),
-            OP_PENDING_JOB => Ok(Some(flag(ctx.execute_pending_job()))),
+            // Runs the queue empty; a job that threw stops it, so there may be more. Its
+            // exception stays out of the plugin's way, as an unhandled rejection does.
+            OP_PENDING_JOB => Ok(Some(flag(ctx.drain_jobs().is_err()))),
             OP_BIND => {
                 let table = parse_table(text(args, 0)?)?;
                 register(&ctx, table, text(args, 1)?)?;
