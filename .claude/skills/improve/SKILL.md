@@ -1,6 +1,6 @@
 ---
 name: improve
-description: Improves one screen, flow or code module in three steps — scripts measure the current version into a numbered defect list, one builder fixes it (or builds one named idea) behind the same scripts as its gate, and one blind pairwise comparison of old against new, in both orders, decides whether the change is kept. Use when the user says "/improve", "make this better", "improve this screen / flow / module", "/verbessern", "mach das besser", or wants a target redone and kept only if it is really better. A cheap alternative to the compose / humanize / evolve tournaments; not for small cleanups (simplify) or fixed-rule passes (qa, lint).
+description: Improves one screen, flow or code module in three steps — scripts measure the current version into a numbered defect list, one builder fixes it (or builds one named idea) behind the same scripts as its gate, and one blind pairwise comparison of old against new, in both orders, decides whether the change is kept. Use when the user wants an existing screen, flow or module made better, or redone and kept only if it is really better. Not for small cleanups or for running the gates (qa).
 argument-hint: '<screen|flow|module> [idea]'
 ---
 
@@ -8,7 +8,7 @@ argument-hint: '<screen|flow|module> [idea]'
 
 Measure, change once, compare once.
 
-**Why this shape.** A crumora-style tournament (`compose`, `humanize`, `evolve`) on one repository cost about 7 M tokens across ~45 agents. Its value came from round 1 and from findings a script makes. Later rounds sorted near-equal versions inside the judge's noise (±7 points between passes). This skill keeps the useful part and needs about two agents per run.
+**Why this shape.** Most of the value comes from the first round and from defects a script can find. Further rounds only sort near-equal versions within the judge's noise, so there is one builder and one judge.
 
 **Agent notes:**
 
