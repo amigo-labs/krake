@@ -364,7 +364,7 @@ krake.clearCookies(domain: string): void
 
 ### Persistent Storage
 
-Per-plugin key-value storage that survives restarts.
+Per-plugin key-value storage. The daemon keeps it in memory: it survives a crash of the plugin host, but is empty after the server restarts.
 
 ```typescript
 krake.storageGet(key: string): string | null

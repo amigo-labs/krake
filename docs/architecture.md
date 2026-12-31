@@ -1,6 +1,8 @@
 # Architecture
 
-See AGENTS.md for the full architecture overview.
+The parts and what is not obvious about them are in `AGENTS.md` ("Architecture",
+"Core-Features"), the design decisions there under "Wichtige
+Design-Entscheidungen".
 
 ## Plugin isolation
 
