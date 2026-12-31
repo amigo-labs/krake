@@ -950,3 +950,44 @@ impl krake_core::protocol::UrlResolver for StreamResolver {
         }))
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stream_requests_carry_the_headers_of_the_plugin() {
+    // Regression: HLS and DASH dropped them, so hosts that check the Referer
+    // or a cookie refused the stream.
+    let mock = MockServer::start().await;
+    for (route, body) in [
+        (
+            "/a.m3u8",
+            "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\n0.ts\n#EXT-X-ENDLIST\n",
+        ),
+        ("/0.ts", "AAAA"),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(route))
+            .and(wiremock::matchers::header(
+                "referer",
+                "https://player.example/",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&mock)
+            .await;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let mut storage = Storage::open_memory().unwrap();
+    storage.download_dir = tmp.path().to_path_buf();
+    storage.temp_dir = tmp.path().join(".tmp");
+    let mut coord = Coordinator::new(Config::default(), storage);
+    coord.set_resolvers(vec![Arc::new(StreamResolver(format!(
+        "{}/a.m3u8",
+        mock.uri()
+    )))]);
+    let coord = Arc::new(coord);
+    let rx = coord.subscribe();
+    let id = coord
+        .add_download("https://player.example/watch", None)
+        .await
+        .expect("add_download");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+    assert_eq!(read_completed_file(&coord, &id).await, b"AAAA");
+}

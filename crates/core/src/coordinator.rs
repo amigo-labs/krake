@@ -960,8 +960,16 @@ impl Coordinator {
                         // HTTP, HLS, DASH — use ProtocolBackend trait dispatch
                         let backend: Box<dyn crate::protocol::ProtocolBackend> =
                             match protocol.as_str() {
-                                "hls" => Box::new(HlsDownloader::new(user_agent, 8)),
-                                "dash" => Box::new(DashDownloader::new(user_agent, 8)),
+                                "hls" => Box::new(HlsDownloader::new_with_headers(
+                                    user_agent,
+                                    &job.headers,
+                                    8,
+                                )),
+                                "dash" => Box::new(DashDownloader::new_with_headers(
+                                    user_agent,
+                                    &job.headers,
+                                    8,
+                                )),
                                 _ => Box::new(HttpDownloader::new_with_headers(
                                     user_agent,
                                     &job.headers,
@@ -1298,8 +1306,8 @@ fn apply_live_progress(row: &mut DownloadRow, progress: &DownloadProgress) {
 }
 
 /// Whether an error will repeat on every attempt, so retrying only delays
-/// the failure: an HTTP client error other than timeout / too-early /
-/// rate-limit.
+/// the failure: a stream krake cannot save, or an HTTP client error other
+/// than timeout / too-early / rate-limit.
 fn is_permanent_failure(error: &crate::Error) -> bool {
     match error {
         crate::Error::Http(e) => e.status().is_some_and(|s| {
@@ -1311,6 +1319,7 @@ fn is_permanent_failure(error: &crate::Error) -> bool {
                         | reqwest::StatusCode::TOO_MANY_REQUESTS
                 )
         }),
+        crate::Error::Unsupported(_) => true,
         _ => false,
     }
 }

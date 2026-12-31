@@ -110,6 +110,9 @@ pub enum Error {
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
 
+    #[error("Not supported: {0}")]
+    Unsupported(String),
+
     #[error("Update error: {0}")]
     Update(String),
 
