@@ -58,6 +58,28 @@ pub struct HeadInfo {
     pub filename: Option<String>,
 }
 
+/// An HTTP client that sends `headers` with every request. Names or values
+/// that are not valid HTTP are skipped.
+pub(crate) fn client_with_headers(
+    user_agent: &str,
+    headers: &HashMap<String, String>,
+) -> reqwest::Client {
+    let mut header_map = reqwest::header::HeaderMap::new();
+    for (k, v) in headers {
+        if let (Ok(name), Ok(value)) = (
+            reqwest::header::HeaderName::from_bytes(k.as_bytes()),
+            reqwest::header::HeaderValue::from_str(v),
+        ) {
+            header_map.insert(name, value);
+        }
+    }
+    reqwest::Client::builder()
+        .user_agent(user_agent)
+        .default_headers(header_map)
+        .build()
+        .unwrap_or_default()
+}
+
 pub struct HttpDownloader {
     client: reqwest::Client,
     bandwidth: BandwidthLimiter,
@@ -77,21 +99,10 @@ impl HttpDownloader {
         headers: &HashMap<String, String>,
         bandwidth: BandwidthLimiter,
     ) -> Self {
-        let mut header_map = reqwest::header::HeaderMap::new();
-        for (k, v) in headers {
-            if let (Ok(name), Ok(value)) = (
-                reqwest::header::HeaderName::from_bytes(k.as_bytes()),
-                reqwest::header::HeaderValue::from_str(v),
-            ) {
-                header_map.insert(name, value);
-            }
+        Self {
+            client: client_with_headers(user_agent, headers),
+            bandwidth,
         }
-        let client = reqwest::Client::builder()
-            .user_agent(user_agent)
-            .default_headers(header_map)
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
-        Self { client, bandwidth }
     }
 
     /// Perform a HEAD request to get file info.
@@ -121,7 +132,8 @@ impl HttpDownloader {
         })
     }
 
-    /// Download a file with a single stream (no chunking).
+    /// Download a file with a single stream (no chunking). The bytes appear
+    /// under `dest` only once they are complete.
     pub async fn download_single(
         &self,
         url: &str,
@@ -131,7 +143,7 @@ impl HttpDownloader {
         let resp = self.client.get(url).send().await?.error_for_status()?;
         let total = resp.content_length();
 
-        let file = tokio::fs::File::create(dest).await?;
+        let (file, part) = create_part_file(dest)?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER_SIZE, file);
         let mut stream = resp.bytes_stream();
         let mut downloaded: u64 = 0;
@@ -159,8 +171,7 @@ impl HttpDownloader {
             }
         }
 
-        writer.flush().await?;
-        fsync_file(writer.get_mut()).await?;
+        finish_part_file(writer, part, dest).await?;
 
         let _ = progress_tx.send(DownloadProgress {
             bytes_downloaded: downloaded,
@@ -193,7 +204,9 @@ impl HttpDownloader {
         // caller already clamps, but this pub fn must be safe on its own.)
         let num_chunks = (num_chunks as u64).min(total_size.max(1)) as u32;
         let chunk_size = total_size / num_chunks as u64;
-        let mut handles = Vec::with_capacity(num_chunks as usize);
+        // A `JoinSet` aborts its tasks when it is dropped: pausing or
+        // cancelling drops this future, and the workers must stop with it.
+        let mut workers = tokio::task::JoinSet::new();
 
         // Per-chunk progress tracking
         let chunk_progress = std::sync::Arc::new(
@@ -216,10 +229,9 @@ impl HttpDownloader {
             let progress = chunk_progress.clone();
             let bw = self.bandwidth.clone();
 
-            let handle = tokio::spawn(async move {
+            workers.spawn(async move {
                 download_chunk(&client, &bw, &url, &chunk_path, start, end, i, &progress).await
             });
-            handles.push(handle);
         }
 
         // Progress reporter task. Wrapped in AbortOnDrop so it is torn down
@@ -260,27 +272,17 @@ impl HttpDownloader {
             })
         });
 
-        // Wait for all chunks. Don't return early on the first failure:
-        // the progress reporter only exits once every byte is accounted
-        // for, so bailing out here would leak it (and the still-running
-        // sibling chunk tasks) and keep emitting progress events for a
-        // download that already failed.
+        // The first failure stops the sibling workers before the error is
+        // returned, so none of them still writes when the next attempt starts.
         let mut chunk_result: Result<(), crate::Error> = Ok(());
-        let mut handles = handles.into_iter();
-        for handle in &mut handles {
-            let res = match handle.await {
-                Ok(res) => res,
-                Err(e) => Err(crate::Error::Other(e.to_string())),
-            };
+        while let Some(joined) = workers.join_next().await {
+            let res = joined.unwrap_or_else(|e| Err(crate::Error::Other(e.to_string())));
             if let Err(e) = res {
                 chunk_result = Err(e);
                 break;
             }
         }
-        for handle in handles {
-            handle.abort();
-            let _ = handle.await;
-        }
+        workers.shutdown().await;
         drop(progress_reporter);
         chunk_result?;
 
@@ -301,100 +303,71 @@ impl HttpDownloader {
         );
         Ok(written)
     }
+}
 
-    /// Resume a download from where it left off.
-    pub async fn download_resume(
-        &self,
-        url: &str,
-        dest: &Path,
-        progress_tx: watch::Sender<DownloadProgress>,
-    ) -> Result<u64, crate::Error> {
-        let existing_size = if dest.exists() {
-            tokio::fs::metadata(dest).await?.len()
-        } else {
-            0
-        };
+/// Create an empty `.part` file next to `dest` to collect a download in.
+///
+/// The name is unique, so two transfers never write into the same file, and
+/// the file is deleted when the returned path is dropped: a failed, paused or
+/// cancelled transfer leaves nothing that looks like a finished download.
+fn create_part_file(dest: &Path) -> std::io::Result<(tokio::fs::File, tempfile::TempPath)> {
+    let dir = dest.parent().unwrap_or(Path::new("."));
+    // Cut short, so the random part never pushes the name over the limit.
+    let stem: String = dest
+        .file_name()
+        .map(|n| n.to_string_lossy().chars().take(50).collect())
+        .unwrap_or_default();
+    let prefix = format!("{stem}.");
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(&prefix).suffix(".part");
+    // Temp files are private by default; a download gets normal permissions
+    // (the umask still applies).
+    #[cfg(unix)]
+    builder.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o666));
+    let (file, path) = builder.tempfile_in(dir)?.into_parts();
+    Ok((tokio::fs::File::from_std(file), path))
+}
 
-        if existing_size == 0 {
-            return self.download_single(url, dest, progress_tx).await;
-        }
+/// Make a complete `.part` file durable and give it its final name.
+async fn finish_part_file(
+    mut writer: tokio::io::BufWriter<tokio::fs::File>,
+    part: tempfile::TempPath,
+    dest: &Path,
+) -> Result<(), crate::Error> {
+    writer.flush().await?;
+    fsync_file(writer.get_mut()).await?;
+    drop(writer);
+    part.persist(dest).map_err(|e| e.error)?;
+    // Make the directory entry update durable. On POSIX an unflushed rename
+    // can vanish on crash even though the file was sync_all'd before it;
+    // Windows treats this as a no-op.
+    fsync_parent(dest).await;
+    Ok(())
+}
 
-        info!("Resuming download from byte {}", existing_size);
-
-        let resp = self
-            .client
-            .get(url)
-            .header(RANGE, format!("bytes={existing_size}-"))
-            .send()
-            .await?;
-
-        // The server must explicitly acknowledge the Range request with
-        // 206 Partial Content. A 200 OK means the server ignored the header
-        // and is sending the *full* file from offset 0; appending that to
-        // the existing partial bytes would corrupt the output. Treat both
-        // 200 and 416 as "resume not possible" and restart cleanly.
-        let status = resp.status();
-        if status == reqwest::StatusCode::RANGE_NOT_SATISFIABLE {
-            warn!("Server doesn't support range requests, restarting download");
-            return self.download_single(url, dest, progress_tx).await;
-        }
-        if status == reqwest::StatusCode::OK {
-            warn!(
-                "Server ignored Range header (returned 200 OK instead of 206); \
-                 restarting download to avoid appending duplicate bytes"
-            );
-            return self.download_single(url, dest, progress_tx).await;
-        }
-
-        // Anything other than 206 Partial Content is unexpected here —
-        // bubble up via error_for_status so 4xx/5xx surface as Http errors.
-        let resp = resp.error_for_status()?;
-        if resp.status() != reqwest::StatusCode::PARTIAL_CONTENT {
-            return Err(crate::Error::Other(format!(
-                "unexpected resume response status {status}"
-            )));
-        }
-        let total = resp
-            .content_length()
-            .map(|remaining| remaining + existing_size);
-
-        let file = tokio::fs::OpenOptions::new()
-            .append(true)
-            .open(dest)
-            .await?;
-        let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER_SIZE, file);
-
-        let mut stream = resp.bytes_stream();
-        let mut downloaded = existing_size;
-        let mut last_update = tokio::time::Instant::now();
-        let mut speed_bytes: u64 = 0;
-
-        while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(crate::Error::Http)?;
-            self.bandwidth.acquire(chunk.len() as u64).await;
-            writer.write_all(&chunk).await?;
-            downloaded += chunk.len() as u64;
-            speed_bytes += chunk.len() as u64;
-
-            let now = tokio::time::Instant::now();
-            let elapsed = now.duration_since(last_update);
-            if elapsed.as_millis() >= 500 {
-                let speed = bytes_per_sec(speed_bytes, elapsed);
-                let _ = progress_tx.send(DownloadProgress {
-                    bytes_downloaded: downloaded,
-                    total_bytes: total,
-                    speed_bytes_per_sec: speed,
-                });
-                speed_bytes = 0;
-                last_update = now;
-            }
-        }
-
-        writer.flush().await?;
-        fsync_file(writer.get_mut()).await?;
-        info!("Resume download complete: {} bytes total", downloaded);
-        Ok(downloaded)
+/// Ready `chunk_dir` for a transfer of `total_size` bytes in `num_chunks`
+/// chunks, keeping the chunks of an earlier attempt only if it split the file
+/// the same way. Otherwise `chunk_1` holds bytes of another offset, and the
+/// result would have the right size and the wrong content.
+async fn prepare_chunk_dir(
+    chunk_dir: &Path,
+    total_size: u64,
+    num_chunks: u32,
+) -> std::io::Result<()> {
+    let layout_file = chunk_dir.join("layout");
+    let layout = format!("{total_size} bytes in {num_chunks} chunks");
+    if tokio::fs::read_to_string(&layout_file)
+        .await
+        .is_ok_and(|l| l == layout)
+    {
+        return Ok(());
     }
+    match tokio::fs::remove_dir_all(chunk_dir).await {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    tokio::fs::create_dir_all(chunk_dir).await?;
+    tokio::fs::write(&layout_file, layout).await
 }
 
 /// Reassemble `num_chunks` chunk files (`chunk_0`..`chunk_{n-1}` under
@@ -412,50 +385,29 @@ async fn reassemble_chunks(
     dest: &Path,
     total_size: u64,
 ) -> Result<u64, crate::Error> {
-    let dest_tmp = dest.with_extension("part");
-    debug!("Reassembling {} chunks into {:?}", num_chunks, dest_tmp);
+    debug!("Reassembling {} chunks into {:?}", num_chunks, dest);
 
-    let reassemble_result: Result<u64, crate::Error> = async {
-        let dest_file = tokio::fs::File::create(&dest_tmp).await?;
-        let mut dest_writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER_SIZE, dest_file);
-        let mut written: u64 = 0;
-        for i in 0..num_chunks {
-            let chunk_path = temp_dir.join(format!("chunk_{i}"));
-            // Stream each chunk through the buffered writer instead of
-            // loading the whole chunk into a Vec — keeps peak RAM bounded
-            // by the buffer size regardless of chunk size.
-            let mut chunk_file = tokio::fs::File::open(&chunk_path).await?;
-            written += tokio::io::copy(&mut chunk_file, &mut dest_writer).await?;
-            drop(chunk_file);
-            tokio::fs::remove_file(&chunk_path).await?;
-        }
-        dest_writer.flush().await?;
-        fsync_file(dest_writer.get_mut()).await?;
-        Ok(written)
+    let (dest_file, part) = create_part_file(dest)?;
+    let mut dest_writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER_SIZE, dest_file);
+    let mut written: u64 = 0;
+    for i in 0..num_chunks {
+        let chunk_path = temp_dir.join(format!("chunk_{i}"));
+        // Stream each chunk through the buffered writer instead of
+        // loading the whole chunk into a Vec — keeps peak RAM bounded
+        // by the buffer size regardless of chunk size.
+        let mut chunk_file = tokio::fs::File::open(&chunk_path).await?;
+        written += tokio::io::copy(&mut chunk_file, &mut dest_writer).await?;
+        drop(chunk_file);
+        tokio::fs::remove_file(&chunk_path).await?;
     }
-    .await;
-
-    let written = match reassemble_result {
-        Ok(written) => written,
-        Err(e) => {
-            let _ = tokio::fs::remove_file(&dest_tmp).await;
-            return Err(e);
-        }
-    };
 
     if written != total_size {
-        let _ = tokio::fs::remove_file(&dest_tmp).await;
         return Err(crate::Error::Other(format!(
             "reassembled size mismatch: expected {total_size} bytes, got {written}"
         )));
     }
 
-    tokio::fs::rename(&dest_tmp, dest).await?;
-    // Make the directory entry update durable. On POSIX an unflushed rename
-    // can vanish on crash even though the target file was sync_all'd before
-    // the rename; Windows treats this as a no-op.
-    fsync_parent(dest).await;
-
+    finish_part_file(dest_writer, part, dest).await?;
     Ok(written)
 }
 
@@ -645,23 +597,23 @@ pub(crate) async fn download_segments_streamed(
         // Download in bounded-concurrency batches, preserving global indices.
         let mut base = 0usize;
         for batch in segment_urls.chunks(concurrency) {
-            let mut handles = Vec::with_capacity(batch.len());
+            // Aborts its tasks when dropped, so a cancelled download stops.
+            let mut workers = tokio::task::JoinSet::new();
             for (offset, url) in batch.iter().enumerate() {
                 let idx = base + offset;
                 let client = client.clone();
                 let url = url.clone();
                 let seg_path = seg_dir.join(format!("seg_{idx:08}"));
                 let progress = seg_progress.clone();
-                handles.push(tokio::spawn(async move {
+                workers.spawn(async move {
                     download_segment(&client, &url, &seg_path, idx, &progress).await
-                }));
+                });
             }
-            // Await the entire batch before propagating any error, so a single
-            // failure doesn't detach the remaining tasks (a dropped JoinHandle
-            // keeps running and would race the error-path cleanup of seg_dir).
+            // Await the entire batch before propagating any error, so no task
+            // races the error-path cleanup of seg_dir.
             let mut first_err: Option<crate::Error> = None;
-            for handle in handles {
-                match handle.await {
+            while let Some(joined) = workers.join_next().await {
+                match joined {
                     Ok(Ok(_)) => {}
                     Ok(Err(e)) => {
                         first_err.get_or_insert(e);
@@ -679,8 +631,7 @@ pub(crate) async fn download_segments_streamed(
         }
 
         // Reassemble in index order through a single buffered writer.
-        let dest_tmp = dest.with_extension("part");
-        let dest_file = tokio::fs::File::create(&dest_tmp).await?;
+        let (dest_file, part) = create_part_file(dest)?;
         let mut writer = tokio::io::BufWriter::with_capacity(WRITE_BUFFER_SIZE, dest_file);
         let mut total_bytes: u64 = 0;
         for i in 0..total_segments {
@@ -690,11 +641,7 @@ pub(crate) async fn download_segments_streamed(
             drop(seg_file);
             tokio::fs::remove_file(&seg_path).await?;
         }
-        writer.flush().await?;
-        fsync_file(writer.get_mut()).await?;
-        drop(writer);
-        tokio::fs::rename(&dest_tmp, dest).await?;
-        fsync_parent(dest).await;
+        finish_part_file(writer, part, dest).await?;
         Ok(total_bytes)
     }
     .await;
@@ -714,7 +661,6 @@ pub(crate) async fn download_segments_streamed(
             Ok(total_bytes)
         }
         Err(e) => {
-            let _ = tokio::fs::remove_file(dest.with_extension("part")).await;
             let _ = tokio::fs::remove_dir_all(seg_dir).await;
             Err(e)
         }
@@ -735,36 +681,108 @@ fn bytes_per_sec(bytes: u64, elapsed: std::time::Duration) -> u64 {
 
 /// Parse filename from Content-Disposition header.
 fn parse_content_disposition_filename(header: &str) -> Option<String> {
-    // Try filename*= (RFC 5987)
-    if let Some(pos) = header.find("filename*=") {
-        let rest = &header[pos + 10..];
-        if let Some(quote_start) = rest.find("''") {
-            let name = &rest[quote_start + 2..];
-            let name = name
-                .split(';')
-                .next()
-                .unwrap_or(name)
-                .trim()
-                .trim_matches('"');
-            if !name.is_empty() {
-                return Some(crate::sanitize_filename(name));
+    let mut plain = None;
+    let mut extended = None;
+    for param in split_header_params(header) {
+        let Some((key, value)) = param.split_once('=') else {
+            continue;
+        };
+        let value = value.trim();
+        match key.trim().to_ascii_lowercase().as_str() {
+            "filename" => plain = Some(unquote(value)),
+            // RFC 5987: charset'language'percent-encoded
+            "filename*" => {
+                let value = unquote(value);
+                extended = value.splitn(3, '\'').nth(2).map(percent_decode);
             }
+            _ => {}
         }
     }
-    // Try filename=
-    if let Some(pos) = header.find("filename=") {
-        let rest = &header[pos + 9..];
-        let name = rest
-            .split(';')
-            .next()
-            .unwrap_or(rest)
-            .trim()
-            .trim_matches('"');
-        if !name.is_empty() {
-            return Some(crate::sanitize_filename(name));
+    extended
+        .or(plain)
+        .filter(|name| !name.is_empty())
+        .map(|name| crate::sanitize_filename(&name))
+}
+
+/// Split a header value at the semicolons outside quoted strings.
+fn split_header_params(header: &str) -> Vec<&str> {
+    let mut params = Vec::new();
+    let mut start = 0;
+    let mut quoted = false;
+    let mut escaped = false;
+    for (i, c) in header.char_indices() {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' if quoted => escaped = true,
+            '"' => quoted = !quoted,
+            ';' if !quoted => {
+                params.push(&header[start..i]);
+                start = i + 1;
+            }
+            _ => {}
         }
     }
-    None
+    params.push(&header[start..]);
+    params
+}
+
+/// The text of a header value that may be a quoted string.
+fn unquote(value: &str) -> String {
+    let Some(inner) = value.strip_prefix('"') else {
+        return value.to_string();
+    };
+    let inner = inner.strip_suffix('"').unwrap_or(inner);
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars().peekable();
+    while let Some(c) = chars.next() {
+        // Only `\"` and `\\` are escapes in practice; a lone backslash comes
+        // from servers that send a Windows path.
+        if c == '\\' && matches!(chars.peek(), Some('"' | '\\')) {
+            out.extend(chars.next());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Decode `%XX` sequences; anything that is not valid UTF-8 afterwards is
+/// returned as it came.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let Some(hex) = bytes.get(i + 1..i + 3)
+            && let (Some(hi), Some(lo)) =
+                ((hex[0] as char).to_digit(16), (hex[1] as char).to_digit(16))
+        {
+            out.push((hi * 16 + lo) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+}
+
+/// The file name a URL's path ends in, decoded: what a download is called
+/// when neither a plugin nor the server names it.
+pub fn filename_from_url(url: &str) -> Option<String> {
+    let path = url.split(['?', '#']).next().unwrap_or(url);
+    let path = path.split_once("://").map_or(path, |(_, rest)| rest);
+    let (_, name) = path.rsplit_once('/')?;
+    (!name.is_empty()).then(|| percent_decode(name))
+}
+
+/// Whether a refused HEAD says nothing about the file itself: links signed
+/// for GET only (S3) answer 403, other servers 400, 401, 405 or 501.
+fn head_unsupported(error: &crate::Error) -> bool {
+    matches!(error, crate::Error::Http(e) if e
+        .status()
+        .is_some_and(|s| matches!(s.as_u16(), 400 | 401 | 403 | 405 | 501)))
 }
 
 #[async_trait::async_trait]
@@ -779,21 +797,22 @@ impl super::ProtocolBackend for HttpDownloader {
         progress_tx: watch::Sender<DownloadProgress>,
         mut cancel_rx: watch::Receiver<bool>,
     ) -> Result<(u64, std::path::PathBuf), crate::Error> {
-        let head = self.head(&job.url).await?;
+        let head = match self.head(&job.url).await {
+            // The GET decides; without the HEAD it runs as one stream.
+            Err(e) if head_unsupported(&e) => HeadInfo {
+                content_length: None,
+                accepts_ranges: false,
+                filename: None,
+            },
+            other => other?,
+        };
 
         let fname = job
             .filename
             .clone()
             .or(head.filename.clone())
-            .unwrap_or_else(|| {
-                job.url
-                    .rsplit('/')
-                    .next()
-                    .and_then(|s| s.split('?').next())
-                    .filter(|s| !s.is_empty())
-                    .unwrap_or("download")
-                    .to_string()
-            });
+            .or_else(|| filename_from_url(&job.url))
+            .unwrap_or_else(|| "download".to_string());
 
         // The name comes from a plugin, the API or the server's headers: never let it
         // leave the download folder.
@@ -811,7 +830,7 @@ impl super::ProtocolBackend for HttpDownloader {
             // Keyed by download id, not file name: two downloads of the same
             // name must never resume from each other's chunks.
             let chunk_dir = job.temp_dir.join(format!("http-{}", job.download_id));
-            tokio::fs::create_dir_all(&chunk_dir).await?;
+            prepare_chunk_dir(&chunk_dir, total, chunks).await?;
 
             let chunked = tokio::select! {
                 result = self.download_chunked(&job.url, &dest, &chunk_dir, total, chunks, progress_tx.clone()) => result,
@@ -833,7 +852,11 @@ impl super::ProtocolBackend for HttpDownloader {
                         _ = super::wait_for_cancel(&mut cancel_rx) => Err(crate::Error::Cancelled),
                     }
                 }
-                other => other.map(|bytes| (bytes, dest)),
+                Ok(bytes) => {
+                    let _ = tokio::fs::remove_dir_all(&chunk_dir).await;
+                    Ok((bytes, dest))
+                }
+                Err(e) => Err(e),
             }
         } else {
             tokio::select! {
@@ -1024,5 +1047,20 @@ mod tests {
             Some("test.zip".to_string())
         );
         assert_eq!(parse_content_disposition_filename("inline"), None);
+        assert_eq!(
+            parse_content_disposition_filename("attachment; filename=\"a; b.zip\"; size=5"),
+            Some("a; b.zip".to_string())
+        );
+        // RFC 6266: the encoded form wins, whatever the order and case.
+        assert_eq!(
+            parse_content_disposition_filename(
+                "attachment; FileName*=UTF-8''%C3%9Cbung%20%231.pdf; filename=\"Ubung.pdf\""
+            ),
+            Some("Übung #1.pdf".to_string())
+        );
+        assert_eq!(
+            parse_content_disposition_filename("attachment; filename*=UTF-8''..%2F..%2Fx.sh"),
+            Some("x.sh".to_string())
+        );
     }
 }
