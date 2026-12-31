@@ -114,6 +114,61 @@ pub async fn run_pipeline(
     }
 }
 
+/// The volumes of a RAR archive split over several files, told apart by the
+/// name they share: `x.part1.rar`, `x.part2.rar`, … or `x.rar`, `x.r00`, ….
+#[derive(Debug, PartialEq, Eq)]
+struct RarSet {
+    /// Lower-case name without the volume's own ending.
+    stem: String,
+    /// `partN.rar` naming, otherwise `rNN`.
+    numbered_parts: bool,
+}
+
+impl RarSet {
+    /// The set `path` is a volume of, and which one (1 is the first). `None`
+    /// for anything that is not named as a volume.
+    fn volume_of(path: &Path) -> Option<(Self, u32)> {
+        let name = path.file_name()?.to_str()?.to_lowercase();
+        let (rest, ext) = name.rsplit_once('.')?;
+        if ext == "rar" {
+            let part = rest.rsplit_once(".part").and_then(|(stem, digits)| {
+                let set = Self {
+                    stem: stem.to_string(),
+                    numbered_parts: true,
+                };
+                Some((set, digits.parse().ok()?))
+            });
+            // `x.rar` opens an old-style set, or is an archive of its own.
+            return Some(part.unwrap_or_else(|| (Self::old_style(rest), 1)));
+        }
+        let number = ext.strip_prefix('r')?.parse::<u32>().ok()?;
+        Some((Self::old_style(rest), number.saturating_add(2)))
+    }
+
+    fn old_style(stem: &str) -> Self {
+        Self {
+            stem: stem.to_string(),
+            numbered_parts: false,
+        }
+    }
+
+    /// The set `path` belongs to.
+    fn of(path: &Path) -> Option<Self> {
+        Self::volume_of(path).map(|(set, _)| set)
+    }
+
+    /// Delete every volume of the set in `dir`.
+    fn delete(&self, dir: &Path) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if Self::of(&path).as_ref() == Some(self) {
+                debug!("Deleting RAR volume: {path:?}");
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
 fn extract_rar(archive: &Path, output_dir: &Path) -> Result<(), crate::Error> {
     // Use unrar crate (FFI to libunrar) for in-process extraction
     let rar = unrar::Archive::new(archive);
@@ -675,7 +730,10 @@ fn run_extract_phase_with(
                     status = StageStatus::Success;
                 }
                 if config.delete_archives {
-                    let _ = std::fs::remove_file(archive);
+                    match RarSet::of(archive) {
+                        Some(set) => set.delete(download_dir),
+                        None => _ = std::fs::remove_file(archive),
+                    }
                 }
             }
             Err(e @ crate::Error::Io(_)) => {
@@ -700,11 +758,6 @@ fn run_extract_phase_with(
                 status = StageStatus::Failure;
             }
         }
-    }
-
-    // A failed unpack keeps its archives, so it can be retried by hand.
-    if config.delete_archives && status != StageStatus::Failure {
-        delete_rar_volumes(download_dir);
     }
 
     Ok(status)
@@ -755,16 +808,8 @@ fn find_archives(dir: &Path) -> Vec<std::path::PathBuf> {
         .filter_map(|e| e.ok())
         .map(|e| e.path())
         .filter(|p| archive_type(p).is_some())
-        // Only include first RAR volume or standalone archives
-        .filter(|p| {
-            let ext = p
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
-            // Skip .r00, .r01 etc — only keep .rar
-            !ext.starts_with('r') || ext == "rar"
-        })
+        // Of a split RAR only the first volume: it leads to the others.
+        .filter(|p| RarSet::volume_of(p).is_none_or(|(_, number)| number == 1))
         .collect()
 }
 
@@ -777,27 +822,6 @@ fn delete_par2_files(dir: &Path) {
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("par2"))
             {
                 debug!("Deleting PAR2 file: {:?}", entry.path());
-                let _ = std::fs::remove_file(entry.path());
-            }
-        }
-    }
-}
-
-fn delete_rar_volumes(dir: &Path) {
-    if let Ok(entries) = std::fs::read_dir(dir) {
-        for entry in entries.flatten() {
-            let ext = entry
-                .path()
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_lowercase();
-            // Delete .r00, .r01, .r02, ... (multipart rar volumes)
-            if ext.starts_with('r')
-                && ext.len() >= 2
-                && ext[1..].chars().all(|c| c.is_ascii_digit())
-            {
-                debug!("Deleting RAR volume: {:?}", entry.path());
                 let _ = std::fs::remove_file(entry.path());
             }
         }
@@ -924,6 +948,37 @@ mod tests {
         let status = run_extract_phase(dir.path(), &PostProcessConfig::default()).unwrap();
         assert_eq!(status, StageStatus::Failure);
         assert!(rar.exists());
+    }
+
+    #[test]
+    fn a_split_rar_is_one_archive_and_goes_as_a_whole() {
+        // Regression: part2, part3, … were unpacked as archives of their own,
+        // which fails, so a complete release was reported as unpack failure.
+        let dir = tempfile::tempdir().unwrap();
+        for name in [
+            "a.part01.rar",
+            "a.part02.rar",
+            "a.part10.rar",
+            "b.rar",
+            "b.r00",
+            "b.r01",
+            "c.rar",
+        ] {
+            std::fs::write(dir.path().join(name), b"x").unwrap();
+        }
+        let mut found = find_archives(dir.path());
+        found.sort();
+        let names = ["a.part01.rar", "b.rar", "c.rar"];
+        assert_eq!(found, names.map(|n| dir.path().join(n)));
+
+        for first in ["a.part01.rar", "b.rar"] {
+            RarSet::of(Path::new(first)).unwrap().delete(dir.path());
+        }
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, ["c.rar"]);
     }
 
     #[test]
