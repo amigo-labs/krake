@@ -334,6 +334,8 @@ impl Coordinator {
             .await;
         *self.retry_policy.lock().await = RetryPolicy::from(new_config.retry.clone());
         *self.config.lock().await = new_config;
+        // A higher limit of concurrent downloads frees slots right away.
+        self.queue_notify.notify_one();
     }
 
     /// Add a new download and start it if slots are available. The download is
@@ -1100,9 +1102,15 @@ impl Coordinator {
         Ok(())
     }
 
-    /// Pause an active download.
+    /// Pause a queued or running download; any other is left alone.
     pub async fn pause(&self, id: &str) -> Result<(), crate::Error> {
         let mut active = self.active.lock().await;
+        if !self
+            .has_status(id, &[QueueStatus::Queued, QueueStatus::Downloading])
+            .await?
+        {
+            return Ok(());
+        }
         if let Some(dl) = active.remove(id) {
             // Progress lives in memory while a transfer runs and is only
             // written down when it ends. Pausing ends it here, so keep what
@@ -1123,8 +1131,21 @@ impl Coordinator {
         Ok(())
     }
 
-    /// Resume a paused download.
+    /// Whether the download exists and is in one of `statuses`.
+    async fn has_status(&self, id: &str, statuses: &[QueueStatus]) -> Result<bool, crate::Error> {
+        let row = self.storage.get_download(id).await?;
+        Ok(row.is_some_and(|row| statuses.iter().any(|s| s.as_str() == row.status)))
+    }
+
+    /// Resume a paused download, or start a queued one if a slot is free; any
+    /// other is left alone.
     pub async fn resume(&self, id: &str) -> Result<(), crate::Error> {
+        if !self
+            .has_status(id, &[QueueStatus::Paused, QueueStatus::Queued])
+            .await?
+        {
+            return Ok(());
+        }
         self.storage
             .update_download_status(id, QueueStatus::Queued)
             .await?;
@@ -1220,7 +1241,8 @@ impl Coordinator {
     }
 
     /// Recover downloads that were in-progress when the app crashed.
-    /// Resets "downloading" status to "queued" so they can be restarted.
+    /// Resets "downloading" status to "queued" so they can be restarted, and
+    /// starts the queue, also what was only waiting in it.
     pub async fn recover_downloads(&self) -> Result<u32, crate::Error> {
         let downloading = self
             .storage
@@ -1237,8 +1259,8 @@ impl Coordinator {
 
         if count > 0 {
             info!("Recovered {count} interrupted downloads — re-queued");
-            self.try_start_next().await?;
         }
+        self.try_start_next().await?;
 
         Ok(count)
     }

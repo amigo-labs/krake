@@ -927,6 +927,54 @@ async fn a_link_that_refuses_head_is_still_downloaded() {
     assert_eq!(got, b"payload");
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn queued_downloads_start_when_the_limit_is_raised() {
+    // Regression: they waited until a running download ended.
+    let mock = MockServer::start().await;
+    mount_static_file(&mock, "/file.bin", b"hello").await;
+    let (_tmp, coord) = lifecycle_coordinator_with(|c| c.max_concurrent_downloads = 0);
+    let rx = coord.subscribe();
+    let id = coord
+        .add_download(&format!("{}/file.bin", mock.uri()), None)
+        .await
+        .expect("add_download");
+    let mut config = coord.config().await;
+    config.max_concurrent_downloads = 2;
+    coord.update_config(config).await;
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queue_without_interrupted_downloads_starts_after_a_restart() {
+    // Regression: only an interrupted download got the queue going, so links
+    // queued by `krake add` while the server was off waited forever.
+    let mock = MockServer::start().await;
+    mount_static_file(&mock, "/file.bin", b"hello").await;
+    let tmp = tempfile::tempdir().unwrap();
+    let open = |max| {
+        let storage = Storage::open(
+            tmp.path().join("krake.db"),
+            tmp.path().join("downloads"),
+            tmp.path().join("tmp"),
+        )
+        .expect("storage");
+        let config = Config {
+            max_concurrent_downloads: max,
+            ..Config::default()
+        };
+        Arc::new(Coordinator::new(config, storage))
+    };
+    let id = open(0)
+        .add_download(&format!("{}/file.bin", mock.uri()), None)
+        .await
+        .expect("add_download");
+
+    let coord = open(2);
+    let rx = coord.subscribe();
+    assert_eq!(coord.recover_downloads().await.unwrap(), 0);
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+}
+
 /// A plugin that resolves every link to one HLS stream with a Referer.
 struct StreamResolver(String);
 
