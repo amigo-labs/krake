@@ -109,7 +109,7 @@ fn parse_groups(xml: &str) -> Vec<String> {
     while let Some(start) = xml[pos..].find("<group>") {
         let abs_start = pos + start + 7;
         if let Some(end) = xml[abs_start..].find("</group>") {
-            let group = xml[abs_start..abs_start + end].trim().to_string();
+            let group = unescape_xml(xml[abs_start..abs_start + end].trim());
             if !group.is_empty() {
                 groups.push(group);
             }
@@ -145,9 +145,7 @@ fn parse_segments(xml: &str) -> Vec<NzbSegment> {
         // Message-ID is the text content
         let content_start = tag_end + 1;
         if let Some(seg_end) = xml[content_start..].find("</segment>") {
-            let message_id = xml[content_start..content_start + seg_end]
-                .trim()
-                .to_string();
+            let message_id = unescape_xml(xml[content_start..content_start + seg_end].trim());
             segments.push(NzbSegment {
                 number,
                 bytes,
@@ -170,7 +168,8 @@ fn extract_xml_attr(tag: &str, attr: &str) -> Option<String> {
     Some(unescape_xml(&tag[start..end]))
 }
 
-fn unescape_xml(s: &str) -> String {
+/// Replace the five predefined XML entities by their characters.
+pub fn unescape_xml(s: &str) -> String {
     // `&amp;` must be replaced LAST: doing it first turns `&amp;lt;` into
     // `&lt;` and then into `<`, double-unescaping the input.
     s.replace("&lt;", "<")
@@ -225,6 +224,13 @@ mod tests {
         let f2 = &nzb.files[1];
         assert_eq!(f2.segments.len(), 1);
         assert_eq!(f2.total_bytes(), 600000);
+    }
+
+    #[test]
+    fn message_ids_are_unescaped() {
+        // Regression: `BODY <a&amp;b@x>` asks for an article nobody has.
+        let segments = parse_segments("<segment number=\"1\" bytes=\"9\">a&amp;b$1@x</segment>");
+        assert_eq!(segments[0].message_id, "a&b$1@x");
     }
 
     #[test]

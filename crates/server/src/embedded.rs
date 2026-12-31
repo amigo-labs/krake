@@ -335,11 +335,7 @@ pub async fn serve(opts: ServeOptions) -> anyhow::Result<ServerHandle> {
         .layer(axum::middleware::from_fn(security_headers_layer));
 
     // Start background tasks (NZB watch folder, RSS poller)
-    background::spawn_background_tasks(
-        coordinator.clone(),
-        state.http_client.clone(),
-        state.plugin_updater.clone(),
-    );
+    background::spawn_background_tasks(coordinator.clone(), state.plugin_updater.clone());
 
     // Click'n'Load listener on port 9666 — started here only, so the desktop
     // app never runs a second one (AC-8).
