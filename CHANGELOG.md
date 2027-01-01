@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.24](https://github.com/amigo-labs/krake/compare/v0.1.23...v0.1.24) (2027-01-01)
+
+
+### Bug Fixes
+
+* **core:** keep HTTP downloads intact across pause, resume and failure ([b7dd97d](https://github.com/amigo-labs/krake/commit/b7dd97d9f9c24d4d008dabadc948f69cdabd2341))
+* **core:** save HLS and DASH streams completely or refuse them ([a89db1c](https://github.com/amigo-labs/krake/commit/a89db1ce814fccbcb03685a983cb1565b917a1c7))
+* **core:** start the queue after a restart and a raised limit ([d65fbb2](https://github.com/amigo-labs/krake/commit/d65fbb2feb75f04253011c21a97b1dc185b35cd2))
+* **core:** unpack split RAR releases named .partN.rar ([63053be](https://github.com/amigo-labs/krake/commit/63053be157c9939c44f349b22af54f0c9995e55b))
+* keep downloads intact, start the queue after a restart, import feeds reliably ([f7f8b4b](https://github.com/amigo-labs/krake/commit/f7f8b4b19b52009cb068475aa32a2d2459bca099))
+* **plugin-runtime:** keep a disabled plugin disabled after its update ([8080295](https://github.com/amigo-labs/krake/commit/80802956783055ff6e95716b9ed03c18104f32d1))
+* **server:** accept Click'n'Load links sent as a form ([910ceee](https://github.com/amigo-labs/krake/commit/910ceeec7becff4dbf72e5ae9bc77f8c88e726dc))
+* **server:** import NZBs from feeds and the watch folder reliably ([841b9ff](https://github.com/amigo-labs/krake/commit/841b9ff27f2e93e920ad2a5bd0654cecc104a22b))
+* **server:** take an NZB with a comment after its closing tag ([ad79cbc](https://github.com/amigo-labs/krake/commit/ad79cbc7039af414ce142a5297813e7c16ca301b))
+
 ## [0.1.23](https://github.com/amigo-labs/krake/compare/v0.1.22...v0.1.23) (2026-12-25)
 
 
