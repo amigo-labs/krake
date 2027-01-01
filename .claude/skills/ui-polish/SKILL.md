@@ -16,7 +16,6 @@ Systematically improve the UI of the current application through iterative scree
 
 1. **Identify target screens**
    - Focus on the most important 1–3 screens first (e.g. main dashboard, primary form, settings).
-   - Ask the user which screens to prioritize if unclear.
    - Include both light and dark mode when relevant.
 
 2. **Capture baseline screenshots**
@@ -50,10 +49,7 @@ Systematically improve the UI of the current application through iterative scree
    - After changes, capture new screenshots.
    - Re-score.
    - Track scores across rounds.
-   - Continue until:
-     - Average score across categories is ≥ 9/10, **or**
-     - Maximum of 6–8 rounds has been reached, **or**
-     - Further improvements yield diminishing returns.
+   - Stop as soon as a stopping condition below holds.
 
 6. **Report results**
    Summarize:
@@ -64,11 +60,9 @@ Systematically improve the UI of the current application through iterative scree
 
 ## Rules
 
-- Prefer visual evidence (screenshots) over assumptions.
-- Be specific in feedback.
-- Prevent scope creep. Stay focused on UI quality.
-- If Playwright MCP is unavailable, clearly state the limitation and fall back to code inspection + suggested improvements.
-- Stop and report if the app cannot be started or screenshots cannot be taken.
+- The project's own design system (tokens, components, the profile's **Conventions**) wins over the defaults below.
+- Measure contrast, spacing and radii from computed styles where possible; a screenshot alone misjudges them.
+- If the app cannot be started or no browser can be driven, say so and report what the code shows instead of scores.
 
 ### Color Rule: 60/30/10
 
@@ -111,4 +105,3 @@ Stop the loop when any of these are true:
 - Average score ≥ 9/10
 - 8 rounds completed
 - No meaningful score improvement in the last 2 rounds
-- User interrupts

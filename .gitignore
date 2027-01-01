@@ -33,6 +33,8 @@ docker/.env
 
 # Runtime
 *.db
+*.db-shm
+*.db-wal
 *.sqlite
 config.toml
 /downloads/

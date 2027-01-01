@@ -297,7 +297,7 @@ declare const krake: {
     logError(msg: string): void;
     logDebug(msg: string): void;
 
-    // ── Persistent storage (per plugin, survives restarts) ──
+    // ── Persistent storage (per plugin, kept in memory until the server restarts) ──
 
     storageGet(key: string): string | null;
     storageSet(key: string, value: string): void;

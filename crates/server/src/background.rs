@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, LazyLock};
 
 use krake_core::coordinator::Coordinator;
+use krake_core::protocol::usenet::nzb::unescape_xml;
 use krake_plugin_runtime::updater::PluginUpdater;
 use regex::Regex;
 use tokio::time::{Duration, interval};
@@ -20,11 +21,7 @@ static NZB_HREF_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#"href=["']([^"']+\.nzb[^"']*)["']"#).unwrap());
 
 /// Start all background tasks.
-pub fn spawn_background_tasks(
-    coordinator: Arc<Coordinator>,
-    http_client: reqwest::Client,
-    plugin_updater: Arc<PluginUpdater>,
-) {
+pub fn spawn_background_tasks(coordinator: Arc<Coordinator>, plugin_updater: Arc<PluginUpdater>) {
     spawn_plugin_auto_update(coordinator.clone(), plugin_updater);
     // NZB watch folder — check every 10 seconds (only when usenet feature enabled)
     let coord = coordinator.clone();
@@ -47,7 +44,7 @@ pub fn spawn_background_tasks(
         let mut ticker = interval(Duration::from_secs(60));
         loop {
             ticker.tick().await;
-            if let Err(e) = poll_rss_feeds(&coord, &http_client).await {
+            if let Err(e) = poll_rss_feeds(&coord).await {
                 debug!("RSS poll cycle: {e}");
             }
         }
@@ -128,15 +125,20 @@ async fn check_nzb_watch_folder(coordinator: &Arc<Coordinator>) -> Result<(), kr
             continue;
         }
 
-        info!("NZB watch folder: importing {:?}", path);
-
         let nzb_data = match tokio::fs::read_to_string(&path).await {
+            // The closing tag is missing while the file is still being written.
+            // Indexers may add a comment after it, so it need not be the end.
+            Ok(data) if !data.contains("</nzb>") => {
+                debug!("{path:?} is not complete yet");
+                continue;
+            }
             Ok(data) => data,
             Err(e) => {
                 warn!("Failed to read NZB from watch folder: {e}");
                 continue;
             }
         };
+        info!("NZB watch folder: importing {:?}", path);
         let filename = path
             .file_stem()
             .and_then(|s| s.to_str())
@@ -173,10 +175,7 @@ async fn check_nzb_watch_folder(coordinator: &Arc<Coordinator>) -> Result<(), kr
 }
 
 /// Poll all enabled RSS feeds and import new NZB links.
-async fn poll_rss_feeds(
-    coordinator: &Arc<Coordinator>,
-    http_client: &reqwest::Client,
-) -> Result<(), krake_core::Error> {
+async fn poll_rss_feeds(coordinator: &Arc<Coordinator>) -> Result<(), krake_core::Error> {
     // Check if RSS feature is enabled
     if !coordinator.config().await.features.rss_feeds {
         return Ok(());
@@ -202,7 +201,7 @@ async fn poll_rss_feeds(
 
         debug!("Polling RSS feed: {} ({})", feed.name, feed.url);
 
-        match fetch_and_process_feed(coordinator, http_client, feed).await {
+        match fetch_and_process_feed(coordinator, feed, false).await {
             Ok(count) => {
                 if count > 0 {
                     info!("RSS feed '{}': imported {count} new items", feed.name);
@@ -228,29 +227,22 @@ async fn poll_rss_feeds(
 /// Fetch an RSS/Atom feed and process new items.
 async fn fetch_and_process_feed(
     coordinator: &Arc<Coordinator>,
-    http_client: &reqwest::Client,
     feed: &krake_core::storage::RssFeedRow,
+    allow_private_targets: bool,
 ) -> Result<u32, krake_core::Error> {
     // Re-validate the feed URL on every poll. Even though add_rss_feed
     // checked it at insert time, a DNS A-record can later flip to a private
     // IP — a textbook SSRF rebinding pattern.
-    crate::net_guard::validate_outbound_url(&feed.url, false)
-        .await
-        .map_err(|e| krake_core::Error::Other(format!("RSS feed URL rejected: {e}")))?;
-
-    let resp = http_client
-        .get(&feed.url)
-        .header("User-Agent", "krake/0.1.0")
-        .send()
-        .await?;
-
-    let body = resp.text().await?;
+    let body = fetch_text("RSS feed", &feed.url, allow_private_targets).await?;
     let mut imported = 0;
 
     // Simple RSS/Atom parsing: find <link> or <enclosure> with .nzb URLs
     // This is a lightweight approach; a full XML parser could be added later
     for url in extract_nzb_links(&body) {
-        let guid = &url; // Use URL as GUID if no explicit GUID
+        // The link as the feed writes it is the GUID; to fetch it, the XML
+        // escapes (`&amp;` between parameters) have to go.
+        let guid = &url;
+        let url = unescape_xml(&url);
 
         if coordinator
             .storage()
@@ -261,7 +253,7 @@ async fn fetch_and_process_feed(
         }
 
         let category = Some(feed.category.as_str()).filter(|c| !c.is_empty());
-        let added = match fetch_nzb(&url, false).await {
+        let added = match fetch_nzb(&url, allow_private_targets).await {
             Ok(nzb_data) => add_rss_nzb(coordinator, &url, &nzb_data, category).await,
             Err(e) => Err(e),
         };
@@ -280,14 +272,23 @@ async fn fetch_and_process_feed(
     Ok(imported)
 }
 
-/// Cap on an NZB fetched from a feed; real NZBs are a few MB at most.
-const MAX_NZB_BYTES: usize = 64 * 1024 * 1024;
+/// Cap on a feed or an NZB; real ones are a few MB at most.
+const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
 
 /// Fetch an NZB from `url`: an RSS item's link, or a URL given to NZBGet's
-/// `append`. Both come from outside, so every hop of a redirect gets the
-/// SSRF guard (unless `allow_private_targets`) and the body is capped at
-/// [`MAX_NZB_BYTES`].
+/// `append`.
 pub(crate) async fn fetch_nzb(
+    url: &str,
+    allow_private_targets: bool,
+) -> Result<String, krake_core::Error> {
+    fetch_text("NZB", url, allow_private_targets).await
+}
+
+/// Fetch the text at `url` (`what` names it in errors). The URL comes from
+/// outside, so every hop of a redirect gets the SSRF guard (unless
+/// `allow_private_targets`) and the body is capped at [`MAX_BODY_BYTES`].
+async fn fetch_text(
+    what: &str,
     url: &str,
     allow_private_targets: bool,
 ) -> Result<String, krake_core::Error> {
@@ -299,12 +300,13 @@ pub(crate) async fn fetch_nzb(
         .redirect(reqwest::redirect::Policy::none())
         .timeout(std::time::Duration::from_secs(60))
         .build()?;
-    let mut current = reqwest::Url::parse(url).map_err(|e| err(format!("NZB URL {url}: {e}")))?;
+    let mut current =
+        reqwest::Url::parse(url).map_err(|e| err(format!("{what} URL {url}: {e}")))?;
     let mut resp = None;
     for _ in 0..=MAX_REDIRECTS {
         crate::net_guard::validate_outbound_url(current.as_str(), allow_private_targets)
             .await
-            .map_err(|e| err(format!("NZB URL rejected: {e}")))?;
+            .map_err(|e| err(format!("{what} URL rejected: {e}")))?;
         let r = client.get(current.clone()).send().await?;
         if !r.status().is_redirection() {
             resp = Some(r);
@@ -314,33 +316,37 @@ pub(crate) async fn fetch_nzb(
             .headers()
             .get(reqwest::header::LOCATION)
             .and_then(|l| l.to_str().ok())
-            .ok_or_else(|| err(format!("NZB URL {current} redirects without a location")))?;
+            .ok_or_else(|| err(format!("{what} URL {current} redirects without a location")))?;
         current = current
             .join(location)
-            .map_err(|e| err(format!("NZB URL {current} redirects to {location}: {e}")))?;
+            .map_err(|e| err(format!("{what} URL {current} redirects to {location}: {e}")))?;
     }
     let mut resp = resp
         .ok_or_else(|| {
             err(format!(
-                "NZB URL {url}: more than {MAX_REDIRECTS} redirects"
+                "{what} URL {url}: more than {MAX_REDIRECTS} redirects"
             ))
         })?
         .error_for_status()?;
-    let too_large = || err(format!("NZB at {url} is larger than {MAX_NZB_BYTES} bytes"));
+    let too_large = || {
+        err(format!(
+            "{what} at {url} is larger than {MAX_BODY_BYTES} bytes"
+        ))
+    };
     if resp
         .content_length()
-        .is_some_and(|len| len > MAX_NZB_BYTES as u64)
+        .is_some_and(|len| len > MAX_BODY_BYTES as u64)
     {
         return Err(too_large());
     }
     let mut body = Vec::new();
     while let Some(chunk) = resp.chunk().await? {
-        if body.len() + chunk.len() > MAX_NZB_BYTES {
+        if body.len() + chunk.len() > MAX_BODY_BYTES {
             return Err(too_large());
         }
         body.extend_from_slice(&chunk);
     }
-    String::from_utf8(body).map_err(|e| err(format!("NZB at {url} is not UTF-8: {e}")))
+    String::from_utf8(body).map_err(|e| err(format!("{what} at {url} is not UTF-8: {e}")))
 }
 
 /// Queue an NZB fetched from a feed as a Usenet download named after its
@@ -538,6 +544,95 @@ mod tests {
         assert_eq!(rss_nzb_name("https://x.example/"), "rss-import");
     }
 
+    #[tokio::test]
+    async fn a_half_written_nzb_in_the_watch_folder_waits_until_it_is_complete() {
+        // Regression: an NZB still being copied was imported with the files
+        // it had so far and moved away, so most of the release was missing.
+        let root = tempfile::tempdir().unwrap();
+        let coordinator = idle_coordinator(root.path());
+        let watch = root.path().join("watch");
+        std::fs::create_dir_all(&watch).unwrap();
+        let nzb = watch.join("Some.Release.nzb");
+        coordinator
+            .storage()
+            .set_update_state("nzb_watch_dir", &watch.to_string_lossy())
+            .await
+            .unwrap();
+
+        std::fs::write(&nzb, NZB.strip_suffix("</nzb>").unwrap()).unwrap();
+        check_nzb_watch_folder(&coordinator).await.unwrap();
+        let rows = coordinator.storage().list_downloads().await.unwrap();
+        assert!(rows.is_empty() && nzb.exists(), "imported too early");
+
+        // Some indexers append a comment after the closing tag.
+        std::fs::write(&nzb, format!("{NZB}\n<!-- generated by an indexer -->\n")).unwrap();
+        check_nzb_watch_folder(&coordinator).await.unwrap();
+        let rows = coordinator.storage().list_downloads().await.unwrap();
+        assert_eq!(rows.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn an_nzb_link_with_escaped_ampersands_is_fetched_with_its_parameters() {
+        // Regression: indexers write `?i=1&amp;r=key`; the link was fetched
+        // with the literal `&amp;`, so the API key never arrived.
+        use axum::extract::Query;
+        use std::collections::HashMap;
+        let app = axum::Router::new()
+            .route(
+                "/feed",
+                axum::routing::get(|headers: axum::http::HeaderMap| async move {
+                    let host = headers["host"].to_str().unwrap().to_string();
+                    format!(
+                        "<rss><channel><item><enclosure \
+                         url=\"http://{host}/Some.Movie.nzb?i=1&amp;r=key\"/>\
+                         </item></channel></rss>"
+                    )
+                }),
+            )
+            .route(
+                "/Some.Movie.nzb",
+                axum::routing::get(|Query(q): Query<HashMap<String, String>>| async move {
+                    if q.get("r").is_some_and(|r| r == "key") {
+                        Ok(NZB)
+                    } else {
+                        Err(axum::http::StatusCode::UNAUTHORIZED)
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let root = tempfile::tempdir().unwrap();
+        let coordinator = idle_coordinator(root.path());
+        let feed = krake_core::storage::RssFeedRow {
+            id: "f".into(),
+            name: "feed".into(),
+            url: format!("http://127.0.0.1:{port}/feed"),
+            category: String::new(),
+            interval_minutes: 15,
+            enabled: true,
+            last_check: None,
+            last_error: None,
+            created_at: String::new(),
+        };
+        coordinator.storage().insert_rss_feed(&feed).await.unwrap();
+        for expected in [1, 0] {
+            let imported = fetch_and_process_feed(&coordinator, &feed, true)
+                .await
+                .unwrap();
+            assert_eq!(imported, expected);
+        }
+
+        // A feed that answers with an error is not an empty feed.
+        let missing = krake_core::storage::RssFeedRow {
+            url: format!("http://127.0.0.1:{port}/gone"),
+            ..feed
+        };
+        let result = fetch_and_process_feed(&coordinator, &missing, true).await;
+        assert!(result.is_err(), "{result:?}");
+    }
+
     /// The feature switch of the config turns polling on: the feed gets a verdict (here
     /// the refusal of its private address).
     #[tokio::test]
@@ -562,9 +657,7 @@ mod tests {
                 })
                 .await
                 .unwrap();
-            poll_rss_feeds(&coordinator, &reqwest::Client::new())
-                .await
-                .unwrap();
+            poll_rss_feeds(&coordinator).await.unwrap();
             let feeds = coordinator.storage().list_rss_feeds().await.unwrap();
             assert_eq!(feeds[0].last_error.is_some(), enabled);
         }

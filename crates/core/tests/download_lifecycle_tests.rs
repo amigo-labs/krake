@@ -727,3 +727,315 @@ async fn a_resumed_download_can_be_paused_again_after_the_old_task_ended() {
         "a paused download makes no requests"
     );
 }
+
+/// What a [`ranged_server`] does; the test changes it while it runs.
+#[derive(Default)]
+struct Switches {
+    /// Send 16 KiB every 10 ms instead of everything at once.
+    trickle: std::sync::atomic::AtomicBool,
+    /// Bytes of file content written to the sockets so far.
+    sent: std::sync::atomic::AtomicUsize,
+}
+
+/// Serve `body` at `http://<addr>/same.bin` with byte-range support.
+async fn ranged_server(body: Vec<u8>, switches: Arc<Switches>) -> String {
+    use std::sync::atomic::Ordering;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let body = Arc::new(body);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let (body, switches) = (body.clone(), switches.clone());
+            tokio::spawn(async move {
+                let mut request = vec![0u8; 4096];
+                let n = socket.read(&mut request).await.unwrap_or(0);
+                let request = String::from_utf8_lossy(&request[..n]).to_lowercase();
+                let total = body.len();
+                if request.starts_with("head") {
+                    let head = format!(
+                        "HTTP/1.1 200 OK\r\ncontent-length: {total}\r\naccept-ranges: bytes\r\n\r\n"
+                    );
+                    let _ = socket.write_all(head.as_bytes()).await;
+                    return;
+                }
+                let (start, end) = request
+                    .split_once("range: bytes=")
+                    .and_then(|(_, r)| r.lines().next()?.split_once('-'))
+                    .map(|(a, b)| (a.parse::<usize>().unwrap(), b.parse::<usize>().unwrap() + 1))
+                    .expect("a ranged request");
+                let head = format!(
+                    "HTTP/1.1 206 Partial Content\r\ncontent-length: {}\r\n\
+                     content-range: bytes {start}-{}/{total}\r\n\r\n",
+                    end - start,
+                    end - 1
+                );
+                let _ = socket.write_all(head.as_bytes()).await;
+                for piece in body[start..end].chunks(16 * 1024) {
+                    if socket.write_all(piece).await.is_err() {
+                        return;
+                    }
+                    switches.sent.fetch_add(piece.len(), Ordering::Relaxed);
+                    if switches.trickle.load(Ordering::Relaxed) {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                }
+            });
+        }
+    });
+    format!("http://{addr}/same.bin")
+}
+
+/// 16 MiB in which no two places look alike.
+fn distinct_body() -> Vec<u8> {
+    (0..4 * 1024 * 1024u32).flat_map(u32::to_le_bytes).collect()
+}
+
+/// Start a trickling chunked download and pause it once its chunks have
+/// bytes on disk (they are written in 256 KiB pieces).
+async fn paused_trickle(coord: &Coordinator, switches: &Arc<Switches>) -> String {
+    use std::sync::atomic::Ordering;
+    switches.trickle.store(true, Ordering::Relaxed);
+    let url = ranged_server(distinct_body(), switches.clone()).await;
+    let id = coord.add_download(&url, None).await.expect("add_download");
+    tokio::time::sleep(Duration::from_millis(1000)).await;
+    coord.pause(&id).await.expect("pause");
+    id
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_paused_chunked_download_stops_transferring() {
+    // Regression: the chunk workers were detached tasks and went on loading
+    // after a pause or cancel; a resume then wrote to the same chunk files.
+    use std::sync::atomic::Ordering;
+    let (_tmp, coord) = lifecycle_coordinator();
+    let switches = Arc::new(Switches::default());
+    paused_trickle(&coord, &switches).await;
+    // What is still on its way into the socket buffers.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let sent = switches.sent.load(Ordering::Relaxed);
+    assert!(sent > 0, "the transfer never started");
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    assert_eq!(
+        switches.sent.load(Ordering::Relaxed),
+        sent,
+        "a paused download still loads"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_resume_with_another_chunk_count_does_not_mix_up_the_chunks() {
+    // Regression: `chunk_1` kept its bytes although it now stood for another
+    // part of the file; the size was right, the content was not.
+    use std::sync::atomic::Ordering;
+    let (_tmp, coord) = lifecycle_coordinator_with(|c| c.http.max_chunks_per_download = 4);
+    let switches = Arc::new(Switches::default());
+    let id = paused_trickle(&coord, &switches).await;
+    switches.trickle.store(false, Ordering::Relaxed);
+
+    let mut config = coord.config().await;
+    config.http.max_chunks_per_download = 3;
+    coord.update_config(config).await;
+    let rx = coord.subscribe();
+    coord.resume(&id).await.expect("resume");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+    assert!(
+        read_completed_file(&coord, &id).await == distinct_body(),
+        "the completed file has the wrong content"
+    );
+    let left = std::fs::read_dir(&coord.storage().temp_dir)
+        .unwrap()
+        .count();
+    assert_eq!(
+        left, 0,
+        "a finished download leaves nothing in the temp folder"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_part_file_of_another_download_is_not_touched() {
+    // Regression: `clip.mp4` and `clip.jpg` were both assembled in
+    // `clip.part`, each destroying the other's file.
+    let (tmp, coord) = lifecycle_coordinator();
+    let other = tmp.path().join("same.part");
+    std::fs::write(&other, b"someone else's").unwrap();
+    let url = ranged_server(distinct_body(), Arc::new(Switches::default())).await;
+    let rx = coord.subscribe();
+    let id = coord.add_download(&url, None).await.expect("add_download");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+    assert_eq!(std::fs::read(&other).unwrap(), b"someone else's");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_single_stream_download_leaves_no_half_file() {
+    // Regression: the bytes went straight to the final name, so a broken-off
+    // transfer looked like a finished file and destroyed an older one.
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            let mut request = [0u8; 4096];
+            let n = socket.read(&mut request).await.unwrap_or(0);
+            let head = "HTTP/1.1 200 OK\r\ncontent-length: 1000\r\nconnection: close\r\n\r\n";
+            let _ = socket.write_all(head.as_bytes()).await;
+            if !request[..n].starts_with(b"HEAD") {
+                let _ = socket.write_all(&[1; 100]).await;
+            }
+        }
+    });
+    let (tmp, coord) = lifecycle_coordinator();
+    let dest = tmp.path().join("file.bin");
+    std::fs::write(&dest, b"the older file").unwrap();
+    let rx = coord.subscribe();
+    let id = coord
+        .add_download(&format!("http://{addr}/file.bin"), None)
+        .await
+        .expect("add_download");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(false));
+    assert_eq!(std::fs::read(&dest).unwrap(), b"the older file");
+    let files: Vec<_> = std::fs::read_dir(tmp.path())
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.is_file())
+        .collect();
+    assert_eq!(files, [dest]);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_refuses_head_is_still_downloaded() {
+    // Regression: links signed for GET only (S3) answer a HEAD with 403,
+    // which failed the download for good.
+    let mock = MockServer::start().await;
+    Mock::given(method("HEAD"))
+        .respond_with(ResponseTemplate::new(403))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200).set_body_bytes(b"payload".to_vec()))
+        .mount(&mock)
+        .await;
+    let (tmp, coord) = lifecycle_coordinator();
+    let rx = coord.subscribe();
+    // The name is the decoded end of the path, not of the query.
+    let id = coord
+        .add_download(&format!("{}/my%20file.zip.bin?next=/x", mock.uri()), None)
+        .await
+        .expect("add_download");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+    let got = std::fs::read(tmp.path().join("my file.zip.bin")).expect("named after the path");
+    assert_eq!(got, b"payload");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn queued_downloads_start_when_the_limit_is_raised() {
+    // Regression: they waited until a running download ended.
+    let mock = MockServer::start().await;
+    mount_static_file(&mock, "/file.bin", b"hello").await;
+    let (_tmp, coord) = lifecycle_coordinator_with(|c| c.max_concurrent_downloads = 0);
+    let rx = coord.subscribe();
+    let id = coord
+        .add_download(&format!("{}/file.bin", mock.uri()), None)
+        .await
+        .expect("add_download");
+    let mut config = coord.config().await;
+    config.max_concurrent_downloads = 2;
+    coord.update_config(config).await;
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_queue_without_interrupted_downloads_starts_after_a_restart() {
+    // Regression: only an interrupted download got the queue going, so links
+    // queued by `krake add` while the server was off waited forever.
+    let mock = MockServer::start().await;
+    mount_static_file(&mock, "/file.bin", b"hello").await;
+    let tmp = tempfile::tempdir().unwrap();
+    let open = |max| {
+        let storage = Storage::open(
+            tmp.path().join("krake.db"),
+            tmp.path().join("downloads"),
+            tmp.path().join("tmp"),
+        )
+        .expect("storage");
+        let config = Config {
+            max_concurrent_downloads: max,
+            ..Config::default()
+        };
+        Arc::new(Coordinator::new(config, storage))
+    };
+    let id = open(0)
+        .add_download(&format!("{}/file.bin", mock.uri()), None)
+        .await
+        .expect("add_download");
+
+    let coord = open(2);
+    let rx = coord.subscribe();
+    assert_eq!(coord.recover_downloads().await.unwrap(), 0);
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+}
+
+/// A plugin that resolves every link to one HLS stream with a Referer.
+struct StreamResolver(String);
+
+#[async_trait::async_trait]
+impl krake_core::protocol::UrlResolver for StreamResolver {
+    async fn resolve(
+        &self,
+        _url: &str,
+    ) -> Result<Option<krake_core::protocol::ResolvedPackage>, krake_core::protocol::ResolveError>
+    {
+        Ok(Some(krake_core::protocol::ResolvedPackage {
+            resolver: "stream".into(),
+            name: "Stream".into(),
+            downloads: vec![krake_core::protocol::ResolvedDownload {
+                url: self.0.clone(),
+                filename: Some("stream.ts".into()),
+                filesize: None,
+                protocol: krake_core::protocol::Protocol::Hls,
+                headers: [("Referer".to_string(), "https://player.example/".to_string())].into(),
+            }],
+        }))
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn stream_requests_carry_the_headers_of_the_plugin() {
+    // Regression: HLS and DASH dropped them, so hosts that check the Referer
+    // or a cookie refused the stream.
+    let mock = MockServer::start().await;
+    for (route, body) in [
+        (
+            "/a.m3u8",
+            "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4.0,\n0.ts\n#EXT-X-ENDLIST\n",
+        ),
+        ("/0.ts", "AAAA"),
+    ] {
+        Mock::given(method("GET"))
+            .and(path(route))
+            .and(wiremock::matchers::header(
+                "referer",
+                "https://player.example/",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_string(body))
+            .mount(&mock)
+            .await;
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let mut storage = Storage::open_memory().unwrap();
+    storage.download_dir = tmp.path().to_path_buf();
+    storage.temp_dir = tmp.path().join(".tmp");
+    let mut coord = Coordinator::new(Config::default(), storage);
+    coord.set_resolvers(vec![Arc::new(StreamResolver(format!(
+        "{}/a.m3u8",
+        mock.uri()
+    )))]);
+    let coord = Arc::new(coord);
+    let rx = coord.subscribe();
+    let id = coord
+        .add_download("https://player.example/watch", None)
+        .await
+        .expect("add_download");
+    assert_eq!(wait_for_terminal(rx, &id).await, Some(true));
+    assert_eq!(read_completed_file(&coord, &id).await, b"AAAA");
+}

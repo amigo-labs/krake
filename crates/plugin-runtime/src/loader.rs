@@ -346,16 +346,17 @@ impl PluginLoader {
     }
 
     /// Register a prepared plugin, replacing any loaded plugin with the same
-    /// id (hot-reload).
-    async fn commit(&self, plugin: LoadedPlugin) -> PluginMeta {
-        let meta = plugin.meta.clone();
-        let replaced: Vec<Arc<Mutex<Slot>>> = {
+    /// id (hot-reload). A disabled plugin stays disabled.
+    async fn commit(&self, mut plugin: LoadedPlugin) -> PluginMeta {
+        let (meta, replaced): (PluginMeta, Vec<Arc<Mutex<Slot>>>) = {
             let mut plugins = self.plugins.write().await;
             let (old, keep): (Vec<_>, Vec<_>) =
-                plugins.drain(..).partition(|p| p.meta.id == meta.id);
+                plugins.drain(..).partition(|p| p.meta.id == plugin.meta.id);
             *plugins = keep;
+            plugin.meta.enabled = old.iter().all(|p| p.meta.enabled);
+            let meta = plugin.meta.clone();
             plugins.push(plugin);
-            old.into_iter().map(|p| p.slot).collect()
+            (meta, old.into_iter().map(|p| p.slot).collect())
         };
         // Free the replaced contexts once their in-flight calls finish.
         for slot in replaced {
@@ -820,6 +821,31 @@ module.exports = {
         assert!(no_match.is_none());
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_disabled_plugin_stays_disabled_when_it_is_reloaded() {
+        // Regression: an update (also an automatic one) loads the new version
+        // over the old one and switched a disabled plugin back on.
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("plugin.js");
+        std::fs::write(
+            &file,
+            r#"module.exports = {
+                id: "off", name: "Off", version: "1.0.0",
+                urlPattern: "https?://off\\.example/.+",
+                resolve(url) { return { name: "x", downloads: [] }; },
+            };"#,
+        )
+        .unwrap();
+        let loader = PluginLoader::new(tmp.path().to_path_buf(), SandboxLimits::default()).unwrap();
+        loader.load_plugin(&file).await.unwrap();
+        loader.set_enabled("off", false).await.unwrap();
+
+        let meta = loader.load_plugin(&file).await.unwrap();
+        assert!(!meta.enabled);
+        assert!(!loader.list_plugins().await[0].enabled);
+        assert!(loader.match_url("https://off.example/a").await.is_none());
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

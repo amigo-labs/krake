@@ -3,6 +3,7 @@
 //! Parses MPD manifests and downloads segments in parallel, then reassembles
 //! them (init segment + media segments) into a single output file.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use tokio::sync::watch;
@@ -18,12 +19,18 @@ pub struct DashDownloader {
 
 impl DashDownloader {
     pub fn new(user_agent: &str, concurrent_segments: usize) -> Self {
-        let client = reqwest::Client::builder()
-            .user_agent(user_agent)
-            .build()
-            .unwrap_or_default();
+        Self::new_with_headers(user_agent, &HashMap::new(), concurrent_segments)
+    }
+
+    /// Build a downloader that sends `headers` (Referer, cookies, … from the
+    /// plugin that resolved the stream) with every request.
+    pub fn new_with_headers(
+        user_agent: &str,
+        headers: &HashMap<String, String>,
+        concurrent_segments: usize,
+    ) -> Self {
         Self {
-            client,
+            client: super::http::client_with_headers(user_agent, headers),
             concurrent_segments,
         }
     }
@@ -38,7 +45,8 @@ impl DashDownloader {
     ) -> Result<u64, crate::Error> {
         info!("Downloading DASH stream: {mpd_url}");
 
-        let mpd_body = self.client.get(mpd_url).send().await?.text().await?;
+        let response = self.client.get(mpd_url).send().await?.error_for_status()?;
+        let mpd_body = response.text().await?;
 
         let mpd: dash_mpd::MPD = dash_mpd::parse(&mpd_body)
             .map_err(|e| crate::Error::Other(format!("Failed to parse MPD: {e}")))?;
@@ -92,7 +100,8 @@ impl DashDownloader {
         );
 
         // Build segment URLs
-        let segment_urls = build_segment_urls(mpd_url, period, adaptation, repr)?;
+        let period_secs = period_seconds(&mpd, period);
+        let segment_urls = build_segment_urls(mpd_url, period, period_secs, adaptation, repr)?;
 
         if segment_urls.is_empty() {
             return Err(crate::Error::Other(
@@ -128,10 +137,26 @@ impl DashDownloader {
 /// at typical 2–6 s segment durations.
 const MAX_DASH_SEGMENTS: usize = 100_000;
 
-/// Build segment URLs from MPD structure.
+/// How long the first `period` lasts: its own duration, else up to the start
+/// of the next one or the end of the presentation.
+fn period_seconds(mpd: &dash_mpd::MPD, period: &dash_mpd::Period) -> Option<f64> {
+    if let Some(duration) = period.duration {
+        return Some(duration.as_secs_f64());
+    }
+    let start = period.start.unwrap_or_default();
+    let end = match mpd.periods.get(1) {
+        Some(next) => next.start,
+        None => mpd.mediaPresentationDuration,
+    };
+    Some(end?.saturating_sub(start).as_secs_f64())
+}
+
+/// Build segment URLs from MPD structure. `period_secs` is only needed for a
+/// template that gives the segments' duration instead of listing them.
 fn build_segment_urls(
     mpd_url: &str,
     period: &dash_mpd::Period,
+    period_secs: Option<f64>,
     adaptation: &dash_mpd::AdaptationSet,
     repr: &dash_mpd::Representation,
 ) -> Result<Vec<String>, crate::Error> {
@@ -182,11 +207,9 @@ fn build_segment_urls(
             } else if let Some(duration) = template.duration {
                 // Duration-based segments
                 let timescale = template.timescale.unwrap_or(1).max(1);
-                let period_duration = period
-                    .duration
-                    .as_ref()
-                    .map(|d| d.as_secs_f64())
-                    .unwrap_or(3600.0);
+                let period_duration = period_secs.ok_or_else(|| {
+                    crate::Error::Unsupported("DASH stream without a duration".into())
+                })?;
 
                 let segment_duration = duration / timescale as f64;
                 if segment_duration > 0.0 {
@@ -315,11 +338,8 @@ impl super::ProtocolBackend for DashDownloader {
         mut cancel_rx: watch::Receiver<bool>,
     ) -> Result<(u64, std::path::PathBuf), crate::Error> {
         let fname = job.filename.clone().unwrap_or_else(|| {
-            job.url
-                .rsplit('/')
-                .next()
-                .unwrap_or("stream")
-                .to_string()
+            super::http::filename_from_url(&job.url)
+                .unwrap_or_else(|| "stream".to_string())
                 .replace(".mpd", ".mp4")
         });
         // The name comes from a plugin, the API or the server's headers: never let it
@@ -333,5 +353,56 @@ impl super::ProtocolBackend for DashDownloader {
             result = self.download(&job.url, &dest, &seg_dir, progress_tx) => result.map(|bytes| (bytes, dest)),
             _ = super::wait_for_cancel(&mut cancel_rx) => Err(crate::Error::Cancelled),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    #[tokio::test]
+    async fn the_segment_count_comes_from_the_presentation_duration() {
+        // Regression: a Period without its own duration counted as one hour,
+        // and the segments past the real end failed the download with a 404.
+        let server = MockServer::start().await;
+        let mpd = r#"<?xml version="1.0"?>
+<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" type="static" mediaPresentationDuration="PT8S"
+     profiles="urn:mpeg:dash:profile:isoff-live:2011" minBufferTime="PT2S">
+  <Period><AdaptationSet mimeType="video/mp4">
+    <SegmentTemplate media="$Number$.m4s" initialization="init.mp4" duration="4" timescale="1"/>
+    <Representation id="v" bandwidth="1000"/>
+  </AdaptationSet></Period>
+</MPD>"#;
+        for (route, body) in [
+            ("/v.mpd", mpd),
+            ("/init.mp4", "INIT"),
+            ("/1.m4s", "AA"),
+            ("/2.m4s", "BB"),
+        ] {
+            Mock::given(method("GET"))
+                .and(path(route))
+                .respond_with(ResponseTemplate::new(200).set_body_string(body))
+                .mount(&server)
+                .await;
+        }
+        let tmp = tempfile::tempdir().unwrap();
+        let dest = tmp.path().join("out.mp4");
+        let (tx, _rx) = watch::channel(DownloadProgress {
+            bytes_downloaded: 0,
+            total_bytes: None,
+            speed_bytes_per_sec: 0,
+        });
+        DashDownloader::new("test-agent", 3)
+            .download(
+                &format!("{}/v.mpd", server.uri()),
+                &dest,
+                &tmp.path().join("segments"),
+                tx,
+            )
+            .await
+            .expect("both segments exist");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"INITAABB");
     }
 }

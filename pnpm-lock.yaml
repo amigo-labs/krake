@@ -13,7 +13,7 @@ overrides:
   sharp@<0.35.5: '>=0.35.5'
   svelte@<5.55.7: ^5.55.7
   devalue@<5.9.3: ^5.9.3
-  ws@>=8.0.0 <8.23.0: ^8.23.0
+  ws@>=8.0.0 <8.23.4: ^8.23.4
   vite@>=6.0.0 <6.4.6: ^6.4.6
   vite@>=7.0.0 <7.3.5: ^7.3.5
   vite@>=8.0.0 <8.3.7: ^8.3.7
@@ -1466,18 +1466,6 @@ packages:
     engines: {node: '>=22.19.0'}
     hasBin: true
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.4:
     resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
@@ -2331,7 +2319,7 @@ snapshots:
       sharp: 0.35.5(@types/node@26.6.12)
       undici: 8.13.1
       workerd: 1.20261217.1
-      ws: 8.23.1
+      ws: 8.23.4
       youch: 4.1.0-beta.10
       zod: 4.6.6
     transitivePeerDependencies:
@@ -2635,8 +2623,6 @@ snapshots:
       - kerberos
       - utf-8-validate
       - vitest
-
-  ws@8.23.1: {}
 
   ws@8.23.4: {}
 

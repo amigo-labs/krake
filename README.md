@@ -47,7 +47,7 @@ For plugin authors and contributors, in this repository:
 
 - [Plugin API](docs/plugin-api.md) and the [plugin template](plugins/template/plugin.ts)
 - [Architecture](docs/architecture.md)
-- [AGENTS.md](AGENTS.md) — repository layout, REST API, conventions, the spec-driven workflow
+- [AGENTS.md](AGENTS.md) — how the parts fit together, conventions, design decisions, the spec-driven workflow
 
 ## Development
 

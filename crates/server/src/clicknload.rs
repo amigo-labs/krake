@@ -60,12 +60,14 @@ async fn jdcheck() -> &'static str {
     "jdownloader=true;"
 }
 
-/// Receive plain-text links (one per line).
+/// Receive unencrypted links, one per line, in the form field `urls` (the
+/// protocol) or as the whole body (scripts).
 async fn flash_add(
     State(coord): State<Arc<Coordinator>>,
     body: String,
 ) -> Result<StatusCode, StatusCode> {
-    let urls: Vec<&str> = body
+    let text = form_field(&body, "urls").unwrap_or(body);
+    let urls: Vec<&str> = text
         .lines()
         .map(|l| l.trim())
         .filter(|l| !l.is_empty())
@@ -95,19 +97,8 @@ async fn flash_addcrypted2(
     body: String,
 ) -> Result<StatusCode, StatusCode> {
     // Parse form data: crypted=...&jk=...&passwords=...
-    let mut crypted = None;
-    for pair in body.split('&') {
-        let mut parts = pair.splitn(2, '=');
-        let key = parts.next().unwrap_or("");
-        let value = parts.next().unwrap_or("");
-        if key == "crypted" {
-            crypted = Some(value.to_string());
-        }
-    }
-
-    if let Some(data) = crypted {
+    if let Some(decoded) = form_field(&body, "crypted") {
         // Try to parse as DLC
-        let decoded = urlencoding_decode(&data);
         match krake_core::container::import_dlc(decoded.as_bytes()) {
             Ok(packages) => {
                 let link_count: usize = packages.iter().map(|p| p.links.len()).sum();
@@ -145,6 +136,14 @@ async fn flash_addcrypted2(
     Ok(StatusCode::OK)
 }
 
+/// The decoded value of `field` in a form-encoded body.
+fn form_field(body: &str, field: &str) -> Option<String> {
+    body.split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(key, _)| *key == field)
+        .map(|(_, value)| urlencoding_decode(value))
+}
+
 /// Simple URL decoding (percent-encoded).
 fn urlencoding_decode(input: &str) -> String {
     let mut bytes = Vec::with_capacity(input.len());
@@ -172,6 +171,42 @@ fn urlencoding_decode(input: &str) -> String {
 mod tests {
     use crate::net_guard;
     use std::assert_matches;
+
+    #[tokio::test]
+    async fn links_arrive_as_a_form_or_as_plain_lines() {
+        // Regression: pages post a form (`urls=…`, line breaks encoded), but
+        // the body was read as plain lines, so no link was ever queued.
+        use axum::extract::State;
+        for body in [
+            "passwords=&source=https%3A%2F%2Fx.example&urls=\
+             https%3A%2F%2F1.1.1.1%2Fa.zip%0D%0Ahttps%3A%2F%2F1.1.1.1%2Fb.zip%3Fk%3D1%26n%3D2",
+            "https://1.1.1.1/a.zip\r\nhttps://1.1.1.1/b.zip?k=1&n=2\n",
+        ] {
+            let config = krake_core::config::Config {
+                max_concurrent_downloads: 0,
+                ..Default::default()
+            };
+            let storage = krake_core::storage::Storage::open_memory().unwrap();
+            let coord = std::sync::Arc::new(super::Coordinator::new(config, storage));
+            super::flash_add(State(coord.clone()), body.to_string())
+                .await
+                .unwrap();
+            let mut urls: Vec<String> = coord
+                .storage()
+                .list_downloads()
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|d| d.url)
+                .collect();
+            urls.sort();
+            assert_eq!(
+                urls,
+                ["https://1.1.1.1/a.zip", "https://1.1.1.1/b.zip?k=1&n=2"],
+                "{body}"
+            );
+        }
+    }
 
     #[tokio::test]
     async fn cnl_url_filter_rejects_dangerous_schemes() {

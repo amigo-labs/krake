@@ -238,6 +238,33 @@ async fn test_pause_and_resume() {
 }
 
 #[tokio::test]
+async fn pause_and_resume_leave_a_finished_download_alone() {
+    // Regression: "pause all" / "resume all" over a mixed selection turned a
+    // completed download into a paused one and then downloaded it again.
+    let coord = test_coordinator();
+    for status in [QueueStatus::Completed, QueueStatus::Failed] {
+        let id = coord
+            .add_download(&format!("https://example.com/{}", status.as_str()), None)
+            .await
+            .unwrap();
+        coord
+            .storage()
+            .update_download_status(&id, status)
+            .await
+            .unwrap();
+        for resume in [false, true] {
+            if resume {
+                coord.resume(&id).await.unwrap();
+            } else {
+                coord.pause(&id).await.unwrap();
+            }
+            let row = coord.storage().get_download(&id).await.unwrap().unwrap();
+            assert_eq!(row.status, status.as_str(), "resume: {resume}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn test_retry_clears_error_and_requeues() {
     let coord = test_coordinator();
     let id = coord
